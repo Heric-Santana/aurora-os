@@ -19,7 +19,7 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging pagingtest heaptest timer timertest sched schedtest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> rm <file> rmdir <dir> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging pagingtest heaptest timer timertest sched tasks schedtest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> rm <file> rmdir <dir> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -42,6 +42,7 @@ static void execute(void){input[length]=0;
  else if(streq(input,"timer")){terminal_write("PIT frequency: ");terminal_write_dec(pit_frequency());terminal_write(" Hz\nTicks: ");terminal_write_dec(pit_ticks());terminal_write("\n");serial_write("AURORA_CMD_TIMER_OK\n");}
  else if(streq(input,"timertest")){if(pit_self_test()){terminal_write("PIT timer test: OK\n");serial_write("AURORA_CMD_TIMERTEST_OK\n");}else terminal_write("PIT timer test: FAIL\n");}
  else if(streq(input,"sched")){terminal_write("Scheduler switches: ");terminal_write_dec(scheduler_switches());terminal_write("\n");serial_write("AURORA_CMD_SCHED_OK\n");}
+ else if(streq(input,"tasks")){terminal_write("Tasks: ");terminal_write_dec(scheduler_task_count());terminal_write(" Current PID: ");terminal_write_dec(scheduler_current_pid());terminal_write("\n");serial_write("AURORA_CMD_TASKS_OK\n");}
  else if(streq(input,"schedtest")){if(scheduler_self_test()){terminal_write("Preemptive scheduler test: OK\n");serial_write("AURORA_CMD_SCHEDTEST_OK\n");}else terminal_write("Preemptive scheduler test: FAIL\n");}
  else if(streq(input,"heaptest")){
    if(heap_self_test()){terminal_write("Kernel heap test: OK\n");serial_write("AURORA_CMD_HEAPTEST_OK\n");}
