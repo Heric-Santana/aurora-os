@@ -68,6 +68,11 @@ jobs:
           fault=bytes([0xA1])+struct.pack('<I',0x50000000)+bytes([0xEB,0xFE])
           fph=struct.pack('<IIIIIIII',1,0x100,base,0,len(fault),len(fault),5,0x1000)
           open('build/FAULT.ELF','wb').write(eh+fph+bytes(0x100-len(eh)-len(fph))+fault)
+          # BADPTR.ELF asks write() to read an unmapped user pointer. The kernel
+          # must reject it without taking a supervisor page fault.
+          bad=bytes([0xB8,1,0,0,0,0xBB])+struct.pack('<I',0x50000000)+bytes([0xCD,0x80,0xB8,0,0,0,0,0x31,0xDB,0xCD,0x80,0xEB,0xFE])
+          bph=struct.pack('<IIIIIIII',1,0x100,base,0,len(bad),len(bad),5,0x1000)
+          open('build/BADPTR.ELF','wb').write(eh+bph+bytes(0x100-len(eh)-len(bph))+bad)
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
@@ -76,6 +81,7 @@ jobs:
           mcopy -i build/fat.img build/HELLO.ELF ::HELLO.ELF
           mcopy -i build/fat.img build/HELLO.ELF ::BIN/HELLO.ELF
           mcopy -i build/fat.img build/FAULT.ELF ::BIN/FAULT.ELF
+          mcopy -i build/fat.img build/BADPTR.ELF ::BIN/BADPTR.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -163,6 +169,19 @@ jobs:
           done
           grep -q "AURORA_CMD_HELP_OK" build/qemu-serial.log
           echo "AURORA_USER_FAULT_ISOLATION_OK"
+          # A malicious/broken process passes an unmapped pointer to write().
+          # This must be rejected in the syscall layer, not fault in kernel mode.
+          for key in e x e c spc slash b i n slash b a d p t r dot e l f ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.05
+          done
+          for i in $(seq 1 50); do
+            if grep -q "AURORA_SYSCALL_BAD_USER_PTR_OK" build/qemu-serial.log 2>/dev/null; then break; fi
+            sleep 0.2
+          done
+          grep -q "AURORA_SYSCALL_BAD_USER_PTR_OK" build/qemu-serial.log
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
+          echo "AURORA_SAFE_USER_COPY_OK"
           grep -q "AURORA_FAT_BINARY_READ_OK" build/qemu-serial.log
           grep -q "AURORA_ELF32_OK" build/qemu-serial.log
           grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
