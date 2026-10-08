@@ -3,6 +3,7 @@
 #include <aurora/serial.h>
 #include <aurora/gdt.h>
 #include <aurora/paging.h>
+#include <aurora/usermode.h>
 #define MAX_TASKS 8u
 #define STACK_SIZE 4096u
 typedef struct{uint32_t esp,pid,kstack_top,address_space;task_state_t state;uint8_t user;} task_t;
@@ -69,7 +70,7 @@ uint32_t scheduler_task_count(void){uint32_t n=0;for(uint32_t i=0;i<MAX_TASKS;i+
 task_state_t scheduler_task_state(uint32_t pid){int s=slot_for_pid(pid);return s<0?TASK_UNUSED:tasks[s].state;}
 int scheduler_block(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state==TASK_TERMINATED||pid==1)return 0;tasks[s].state=TASK_BLOCKED;return 1;}
 int scheduler_wake(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state!=TASK_BLOCKED)return 0;tasks[s].state=TASK_READY;return 1;}
-int scheduler_terminate(uint32_t pid){int s=slot_for_pid(pid);if(s<0||pid==1)return 0;tasks[s].state=TASK_TERMINATED;if(tasks[s].user&&tasks[s].address_space!=paging_directory_address())pending_free[s]=tasks[s].address_space;return 1;}
+int scheduler_terminate(uint32_t pid){int s=slot_for_pid(pid);if(s<0||pid==1)return 0;if(tasks[s].user)usermode_close_process_files(pid);tasks[s].state=TASK_TERMINATED;if(tasks[s].user&&tasks[s].address_space!=paging_directory_address())pending_free[s]=tasks[s].address_space;return 1;}
 void scheduler_reap_terminated(void){for(uint32_t i=1;i<MAX_TASKS;i++)if(pending_free[i]&&i!=current){uint32_t space=pending_free[i];pending_free[i]=0;paging_destroy_address_space(space);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_UNUSED;serial_write("AURORA_PROCESS_REAP_OK\n");}}
 int scheduler_self_test(void){
  uint32_t s=switches;
