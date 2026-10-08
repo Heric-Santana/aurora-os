@@ -56,11 +56,14 @@ jobs:
           echo 'Aurora subdirectory works.' > build/NOTE.TXT
           python3 - <<'PY'
           import struct
-          code=bytes([0xB8,0x02,0,0,0,0xBB,0x33,0x52,0x55,0x41,0xCD,0x80,0xEB,0xFE])
+          base=0x40100000
+          msg=b'Hello from Aurora userland!\\n\\0'
+          code=bytes([0xB8,1,0,0,0,0xBB])+struct.pack('<I',base+0x100+24)+bytes([0xCD,0x80,0xB8,2,0,0,0,0xBB,0x33,0x52,0x55,0x41,0xCD,0x80,0xEB,0xFE])
           ident=b'\x7fELF'+bytes([1,1,1])+bytes(9)
-          eh=struct.pack('<16sHHIIIIIHHHHHH',ident,2,3,1,0x40100000,52,0,0,52,32,1,0,0,0)
-          ph=struct.pack('<IIIIIIII',1,0x100,0x40100000,0,len(code),len(code),5,0x1000)
-          open('build/HELLO.ELF','wb').write(eh+ph+bytes(0x100-len(eh)-len(ph))+code)
+          eh=struct.pack('<16sHHIIIIIHHHHHH',ident,2,3,1,base,52,0,0,52,32,1,0,0,0)
+          payload=code+msg
+          ph=struct.pack('<IIIIIIII',1,0x100,base,0,len(payload),len(payload),5,0x1000)
+          open('build/HELLO.ELF','wb').write(eh+ph+bytes(0x100-len(eh)-len(ph))+payload)
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
@@ -95,6 +98,16 @@ jobs:
           grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
           grep -q "AURORA_ELF_BOOT_PROCESS_OK" build/qemu-serial.log
 
+          for key in e x e c spc slash h e l l o dot e l f ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.10
+          done
+          for i in $(seq 1 25); do
+            if grep -q "AURORA_CMD_EXEC_OK" build/qemu-serial.log 2>/dev/null; then break; fi
+            sleep 0.2
+          done
+          grep -q "AURORA_CMD_EXEC_OK" build/qemu-serial.log
+
           for key in h e l p ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.15
@@ -121,6 +134,7 @@ jobs:
           grep -q "AURORA_IRQ1" build/qemu-serial.log
           grep -q "AURORA_KEY_DOWN" build/qemu-serial.log
           grep -q "AURORA_CMD_HELP_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_EXEC_OK" build/qemu-serial.log
 
           for key in c p u i n f o ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
