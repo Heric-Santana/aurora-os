@@ -1,17 +1,12 @@
 CC := gcc
 AS := nasm
 LD := ld
-
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
-
-OBJS = build/boot.o build/isr.o build/interrupts.o build/kernel.o build/vga.o build/pci.o build/serial.o build/keyboard.o build/shell.o
-
+OBJS = build/boot.o build/isr.o build/interrupts.o build/kernel.o build/system.o build/vga.o build/pci.o build/serial.o build/keyboard.o build/shell.o
 all: build/aurora-kernel.elf
-
 build:
 	mkdir -p build
-
 build/boot.o: arch/x86/boot.asm | build
 	$(AS) -f elf32 $< -o $@
 build/isr.o: arch/x86/interrupts.asm | build
@@ -19,6 +14,8 @@ build/isr.o: arch/x86/interrupts.asm | build
 build/interrupts.o: arch/x86/interrupts.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/kernel.o: kernel/kernel.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/system.o: kernel/system.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/vga.o: drivers/vga.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -30,10 +27,8 @@ build/keyboard.o: drivers/keyboard.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/shell.o: shell/shell.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
-
 build/aurora-kernel.elf: $(OBJS)
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
-
 clean:
 	rm -rf build
 .PHONY: all clean
