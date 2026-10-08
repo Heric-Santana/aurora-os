@@ -4,6 +4,8 @@
 #include <aurora/shell.h>
 #include <aurora/system.h>
 #include <aurora/pmm.h>
+#include <aurora/paging.h>
+#include <aurora/heap.h>
 #include <aurora/terminal.h>
 #include <aurora/serial.h>
 #define INPUT_MAX 64
@@ -12,7 +14,7 @@ static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}retur
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -23,6 +25,14 @@ static void execute(void){input[length]=0;
    terminal_write("Allocated pages: ");terminal_write_hex(a);terminal_write(" ");terminal_write_hex(b);terminal_write("\n");
    if(a&&b&&a!=b){pmm_free_page(a);pmm_free_page(b);terminal_write("PMM allocation test: OK\n");serial_write("AURORA_CMD_PMMTEST_OK\n");}
    else terminal_write("PMM allocation test: FAIL\n");
+ }
+ else if(streq(input,"paging")){
+   terminal_write("Paging: ");terminal_write(paging_enabled()?"enabled":"disabled");terminal_write("\nCR3 directory: ");terminal_write_hex(paging_directory_address());terminal_write("\n");
+   if(paging_enabled())serial_write("AURORA_CMD_PAGING_OK\n");
+ }
+ else if(streq(input,"heaptest")){
+   if(heap_self_test()){terminal_write("Kernel heap test: OK\n");serial_write("AURORA_CMD_HEAPTEST_OK\n");}
+   else terminal_write("Kernel heap test: FAIL\n");
  }
  else if(streq(input,"lspci"))pci_scan();
  else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
