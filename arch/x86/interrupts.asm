@@ -69,7 +69,10 @@ isr_common:
 irq0_stub:
  pushad
  cld
+ push esp
  call irq0_handler
+ add esp,4
+ mov esp,eax
  popad
  iretd
 irq1_stub:
