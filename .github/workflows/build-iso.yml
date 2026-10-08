@@ -51,7 +51,7 @@ jobs:
           dd if=/dev/zero of=build/test-disk.img bs=1M count=16
           printf 'n\np\n1\n2048\n\nt\n6\nw\n' | fdisk build/test-disk.img
           dd if=/dev/zero of=build/fat.img bs=512 count=30720
-          mkfs.fat -F 16 build/fat.img
+          mkfs.fat -F 16 -s 1 build/fat.img
           echo 'Hello from the Aurora FAT16 filesystem.' > build/HELLO.TXT
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
@@ -136,6 +136,7 @@ jobs:
             sleep 0.12
           done
           sleep 1
+          cat build/qemu-serial.log
           grep -q "AURORA_FAT16_READY" build/qemu-serial.log
           grep -q "AURORA_ATA_READY" build/qemu-serial.log
           grep -q "AURORA_PAGING_READY" build/qemu-serial.log
