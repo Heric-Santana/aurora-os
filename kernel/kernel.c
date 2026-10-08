@@ -6,6 +6,7 @@
 #include <aurora/keyboard.h>
 #include <aurora/shell.h>
 #include <aurora/system.h>
+#include <aurora/pmm.h>
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
  terminal_init();serial_init();
@@ -14,6 +15,7 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  if(magic!=MULTIBOOT_BOOTLOADER_MAGIC){terminal_write("PANIC: invalid Multiboot magic\n");serial_write("AURORA_BOOT_FAIL: invalid Multiboot magic\n");for(;;)__asm__ volatile("cli; hlt");}
  terminal_write("Multiboot info: ");terminal_write_hex(multiboot_info);terminal_write("\n");serial_write("AURORA_MULTIBOOT_OK\n");
  system_init(multiboot_info);
+ pmm_init(multiboot_info);
  pci_scan();keyboard_init();interrupts_init();shell_init();
  serial_write("AURORA_BOOT_OK\n");__asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
 }
