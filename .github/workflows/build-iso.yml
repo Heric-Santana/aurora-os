@@ -1,0 +1,48 @@
+name: Build Aurora OS ISO
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y             build-essential             gcc-multilib             nasm             grub-pc-bin             grub-common             xorriso             qemu-system-x86
+
+      - name: Build Aurora Kernel
+        run: make clean all
+
+      - name: Validate Multiboot kernel
+        run: grub-file --is-x86-multiboot build/aurora-kernel.elf
+
+      - name: Build bootable ISO
+        run: |
+          mkdir -p build/iso/boot/grub
+          cp build/aurora-kernel.elf build/iso/boot/aurora-kernel.elf
+          cp iso/boot/grub/grub.cfg build/iso/boot/grub/grub.cfg
+          grub-mkrescue -o build/AuroraOS-0.5-dev-i386.iso build/iso
+
+      - name: Validate ISO exists
+        run: |
+          test -s build/AuroraOS-0.5-dev-i386.iso
+          sha256sum build/AuroraOS-0.5-dev-i386.iso
+
+      - name: Upload Aurora OS ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuroraOS-0.5-dev-i386
+          path: build/AuroraOS-0.5-dev-i386.iso
+          if-no-files-found: error
+          retention-days: 30
