@@ -3,7 +3,7 @@ AS := nasm
 LD := ld
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
-OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/scheduler.o build/vga.o build/pci.o build/ata.o build/fat.o build/serial.o build/pit.o build/keyboard.o build/shell.o
+OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/usermode_asm.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/scheduler.o build/usermode.o build/vga.o build/pci.o build/ata.o build/fat.o build/serial.o build/pit.o build/keyboard.o build/shell.o
 all: build/aurora-kernel.elf
 build:
 	mkdir -p build
@@ -13,6 +13,8 @@ build/gdt_asm.o: arch/x86/gdt.asm | build
 	$(AS) -f elf32 $< -o $@
 build/gdt.o: arch/x86/gdt.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
+build/usermode_asm.o: arch/x86/usermode.asm | build
+	$(AS) -f elf32 $< -o $@
 build/isr.o: arch/x86/interrupts.asm | build
 	$(AS) -f elf32 $< -o $@
 build/interrupts.o: arch/x86/interrupts.c | build
@@ -30,6 +32,8 @@ build/paging.o: kernel/paging.c | build
 build/heap.o: kernel/heap.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/scheduler.o: kernel/scheduler.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/usermode.o: kernel/usermode.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/vga.o: drivers/vga.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
