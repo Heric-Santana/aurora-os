@@ -20,10 +20,10 @@ static void print_name(const uint8_t *e){
 int fat_init(void){
  uint8_t s[512];ready=0;if(!ata_read_sector(0,s))return 0;
  if(s[510]!=0x55||s[511]!=0xAA)return 0;
- part_lba=rd32(&s[446+8]);if(!part_lba)return 0;
- if(!ata_read_sector(part_lba,s))return 0;
+ part_lba=rd32(&s[446+8]);if(!part_lba){serial_write("AURORA_FAT_FAIL_MBR\n");return 0;}
+ if(!ata_read_sector(part_lba,s)){serial_write("AURORA_FAT_FAIL_BOOT_READ\n");return 0;}
  bps=rd16(&s[11]);spc=s[13];uint16_t reserved=rd16(&s[14]);fats=s[16];root_entries=rd16(&s[17]);sectors_per_fat=rd16(&s[22]);
- if(bps!=512||!spc||!fats||!sectors_per_fat||!root_entries)return 0;
+ if(bps!=512||!spc||!fats||!sectors_per_fat||!root_entries){serial_write("AURORA_FAT_FAIL_BPB\n");return 0;}
  root_sectors=((uint32_t)root_entries*32u+511u)/512u;
  fat_lba=part_lba+reserved;root_lba=fat_lba+(uint32_t)fats*sectors_per_fat;data_lba=root_lba+root_sectors;
  ready=1;serial_write("AURORA_FAT16_READY\n");return 1;
