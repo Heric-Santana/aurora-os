@@ -1,8 +1,16 @@
 #ifndef AURORA_SCHEDULER_H
 #define AURORA_SCHEDULER_H
 #include <stdint.h>
+typedef enum{TASK_UNUSED=0,TASK_READY,TASK_RUNNING,TASK_BLOCKED,TASK_TERMINATED} task_state_t;
 void scheduler_init(void);
 uint32_t scheduler_tick(uint32_t esp);
 uint32_t scheduler_switches(void);
+uint32_t scheduler_task_count(void);
+uint32_t scheduler_current_pid(void);
+uint32_t scheduler_create_kernel_task(void(*entry)(void));
+int scheduler_block(uint32_t pid);
+int scheduler_wake(uint32_t pid);
+int scheduler_terminate(uint32_t pid);
+task_state_t scheduler_task_state(uint32_t pid);
 int scheduler_self_test(void);
 #endif
