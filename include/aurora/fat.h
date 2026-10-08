@@ -11,6 +11,7 @@ void fat_pwd(void);
 int fat_touch(const char *name);
 int fat_mkdir(const char *name);
 int fat_write_file(const char *name,const char *text);
+int fat_write_bytes(const char *name,const uint8_t *data,uint32_t length);
 int fat_rm(const char *path);
 int fat_rmdir(const char *path);
 #endif
