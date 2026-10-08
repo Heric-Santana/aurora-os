@@ -3,6 +3,7 @@
 #include <aurora/pci.h>
 #include <aurora/shell.h>
 #include <aurora/system.h>
+#include <aurora/pmm.h>
 #include <aurora/terminal.h>
 #include <aurora/serial.h>
 #define INPUT_MAX 64
@@ -11,12 +12,18 @@ static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}retur
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
  else if(streq(input,"cpuinfo")){system_print_cpuinfo();serial_write("AURORA_CMD_CPUINFO_OK\n");}
- else if(streq(input,"meminfo")){system_print_meminfo();serial_write("AURORA_CMD_MEMINFO_OK\n");}
+ else if(streq(input,"meminfo")){system_print_meminfo();pmm_print_info();serial_write("AURORA_CMD_MEMINFO_OK\n");}
+ else if(streq(input,"pmmtest")){
+   uint32_t a=pmm_alloc_page(),b=pmm_alloc_page();
+   terminal_write("Allocated pages: ");terminal_write_hex(a);terminal_write(" ");terminal_write_hex(b);terminal_write("\n");
+   if(a&&b&&a!=b){pmm_free_page(a);pmm_free_page(b);terminal_write("PMM allocation test: OK\n");serial_write("AURORA_CMD_PMMTEST_OK\n");}
+   else terminal_write("PMM allocation test: FAIL\n");
+ }
  else if(streq(input,"lspci"))pci_scan();
  else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
  else if(streq(input,"halt")){terminal_write("System halted.\n");__asm__ volatile("cli");for(;;)__asm__ volatile("hlt");}
