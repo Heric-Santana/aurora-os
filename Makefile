@@ -3,17 +3,23 @@ AS := nasm
 LD := ld
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
-OBJS = build/boot.o build/isr.o build/interrupts.o build/kernel.o build/system.o build/pmm.o build/paging.o build/heap.o build/vga.o build/pci.o build/serial.o build/keyboard.o build/shell.o
+OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/vga.o build/pci.o build/serial.o build/keyboard.o build/shell.o
 all: build/aurora-kernel.elf
 build:
 	mkdir -p build
 build/boot.o: arch/x86/boot.asm | build
 	$(AS) -f elf32 $< -o $@
+build/gdt_asm.o: arch/x86/gdt.asm | build
+	$(AS) -f elf32 $< -o $@
+build/gdt.o: arch/x86/gdt.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
 build/isr.o: arch/x86/interrupts.asm | build
 	$(AS) -f elf32 $< -o $@
 build/interrupts.o: arch/x86/interrupts.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/kernel.o: kernel/kernel.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/panic.o: kernel/panic.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/system.o: kernel/system.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
