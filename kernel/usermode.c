@@ -9,13 +9,18 @@
 #define USER_STACK_VIRT 0x40001000u
 #define USER_STACK_TOP  0x40002000u
 static volatile int passed;
-static int copy_from_user_byte(uint32_t address,uint8_t*out){
- if(!out||address<0x40000000u||address>=0xC0000000u)return 0;
- uint32_t phys=paging_get_physical_in(paging_current_address_space(),address);
- if(!phys)return 0;
- *out=*(volatile uint8_t*)phys;
+static int user_address_ok(uint32_t address){return address>=0x40000000u&&address<0xC0000000u;}
+static int copy_from_user(void*dst,uint32_t src,uint32_t len){
+ uint8_t*d=(uint8_t*)dst;if(!d||(len&&src+len-1u<src))return 0;
+ for(uint32_t i=0;i<len;i++){uint32_t a=src+i;if(!user_address_ok(a))return 0;uint32_t phys=paging_get_physical_in(paging_current_address_space(),a);if(!phys)return 0;d[i]=*(volatile uint8_t*)phys;}
  return 1;
 }
+static int copy_to_user(uint32_t dst,const void*src,uint32_t len){
+ const uint8_t*s=(const uint8_t*)src;if(!s||(len&&dst+len-1u<dst))return 0;
+ for(uint32_t i=0;i<len;i++){uint32_t a=dst+i;if(!user_address_ok(a))return 0;uint32_t phys=paging_get_physical_in(paging_current_address_space(),a);if(!phys)return 0;*(volatile uint8_t*)phys=s[i];}
+ return 1;
+}
+static int copy_from_user_byte(uint32_t address,uint8_t*out){return copy_from_user(out,address,1u);}
 void usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t cs){
  if((cs&3u)!=3u||!scheduler_current_is_user())return;
  if(number==0u){serial_write("AURORA_SYSCALL_EXIT_OK\n");scheduler_terminate(scheduler_current_pid());return;}
