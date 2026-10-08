@@ -1,4 +1,5 @@
 name: Build and Interactive Boot Test Aurora OS
+# CI trigger revision: safe-user-pointer-validation
 
 on:
   push:
