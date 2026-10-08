@@ -17,7 +17,7 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> rm <file> rmdir <dir> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging pagingtest heaptest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> rm <file> rmdir <dir> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -32,6 +32,10 @@ static void execute(void){input[length]=0;
  else if(streq(input,"paging")){
    terminal_write("Paging: ");terminal_write(paging_enabled()?"enabled":"disabled");terminal_write("\nCR3 directory: ");terminal_write_hex(paging_directory_address());terminal_write("\n");
    if(paging_enabled())serial_write("AURORA_CMD_PAGING_OK\n");
+ }
+ else if(streq(input,"pagingtest")){
+   if(paging_self_test()){terminal_write("Dynamic paging test: OK\n");serial_write("AURORA_CMD_PAGINGTEST_OK\n");}
+   else terminal_write("Dynamic paging test: FAIL\n");
  }
  else if(streq(input,"heaptest")){
    if(heap_self_test()){terminal_write("Kernel heap test: OK\n");serial_write("AURORA_CMD_HEAPTEST_OK\n");}
