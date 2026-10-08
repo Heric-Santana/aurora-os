@@ -164,7 +164,12 @@ jobs:
           for key in c a t spc slash t e s t slash n e s t slash b i g dot t x t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
           for key in r m spc slash t e s t slash n e s t slash b i g dot t x t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
           for key in r m d i r spc t e s t slash n e s t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
-          sleep 1
+          for i in $(seq 1 50); do
+            if grep -q "AURORA_CMD_RMDIR_OK" build/qemu-serial.log 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
           cat build/qemu-serial.log
           grep -q "AURORA_FAT16_READY" build/qemu-serial.log
           grep -q "AURORA_ATA_READY" build/qemu-serial.log
