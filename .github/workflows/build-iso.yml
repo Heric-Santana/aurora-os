@@ -134,6 +134,14 @@ jobs:
             if grep -q "AURORA_CMD_TIMERTEST_OK" build/qemu-serial.log 2>/dev/null; then break; fi
             sleep 0.2
           done
+          for key in s c h e d ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
+          for key in s c h e d t e s t ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
           for key in h e a p t e s t ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
@@ -202,6 +210,11 @@ jobs:
           grep -q "AURORA_CMD_TIMER_OK" build/qemu-serial.log
           grep -q "AURORA_PIT_TICK_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_TIMERTEST_OK" build/qemu-serial.log
+          grep -q "AURORA_SCHED_READY" build/qemu-serial.log
+          grep -q "AURORA_SCHED_SWITCH" build/qemu-serial.log
+          grep -q "AURORA_CMD_SCHED_OK" build/qemu-serial.log
+          grep -q "AURORA_SCHED_PREEMPT_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_SCHEDTEST_OK" build/qemu-serial.log
           grep -q "AURORA_HEAP_DYNAMIC_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_HEAPTEST_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_DISKINFO_OK" build/qemu-serial.log
