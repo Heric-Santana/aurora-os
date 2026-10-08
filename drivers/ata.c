@@ -32,4 +32,13 @@ int ata_read_sector(uint32_t lba,void *buf){
  insw(DATA,buf,256);
  return 1;
 }
+int ata_write_sector(uint32_t lba,const void *buf){
+ if(!present||lba>0x0FFFFFFF)return 0;
+ if(!wait_busy())return 0;
+ outb(DRIVE,0xE0|((lba>>24)&0x0F));outb(SECC,1);outb(LBA0,lba);outb(LBA1,lba>>8);outb(LBA2,lba>>16);outb(CMD,0x30);
+ if(!wait_drq())return 0;
+ outsw(DATA,buf,256);
+ outb(CMD,0xE7);
+ return wait_busy();
+}
 void ata_print_info(void){terminal_write("ATA primary master: ");if(!present){terminal_write("not detected\n");return;}terminal_write(model);terminal_write("\n");}
