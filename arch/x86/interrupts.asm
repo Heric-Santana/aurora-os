@@ -3,7 +3,7 @@ section .text
 extern exception_handler
 extern irq0_handler
 extern irq1_handler
-extern usermode_syscall_probe
+extern usermode_syscall_dispatch
 global irq0_stub
 global irq1_stub
 global syscall_stub
@@ -97,11 +97,13 @@ syscall_stub:
  mov fs,ax
  mov gs,ax
  mov eax,[esp+28]
+ mov ebx,[esp+16]
  mov edx,[esp+52]
  push edx
+ push ebx
  push eax
- call usermode_syscall_probe
- add esp,8
+ call usermode_syscall_dispatch
+ add esp,12
  popad
  pop gs
  pop fs
