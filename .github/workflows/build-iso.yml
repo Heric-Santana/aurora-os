@@ -19,7 +19,15 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y             build-essential             gcc-multilib             nasm             grub-pc-bin             grub-common             xorriso             qemu-system-x86
+          sudo apt-get install -y \
+            build-essential \
+            gcc-multilib \
+            nasm \
+            grub-pc-bin \
+            grub-common \
+            mtools \
+            xorriso \
+            qemu-system-x86
 
       - name: Build Aurora Kernel
         run: make clean all
@@ -32,6 +40,7 @@ jobs:
           mkdir -p build/iso/boot/grub
           cp build/aurora-kernel.elf build/iso/boot/aurora-kernel.elf
           cp iso/boot/grub/grub.cfg build/iso/boot/grub/grub.cfg
+          command -v mformat
           grub-mkrescue -o build/AuroraOS-0.5-dev-i386.iso build/iso
 
       - name: Validate ISO exists
