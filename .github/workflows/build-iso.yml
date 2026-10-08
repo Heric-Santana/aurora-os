@@ -138,6 +138,10 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
+          for key in t a s k s ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
           for key in s c h e d t e s t ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
@@ -213,6 +217,7 @@ jobs:
           grep -q "AURORA_SCHED_READY" build/qemu-serial.log
           grep -q "AURORA_SCHED_SWITCH" build/qemu-serial.log
           grep -q "AURORA_CMD_SCHED_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_TASKS_OK" build/qemu-serial.log
           grep -q "AURORA_SCHED_PREEMPT_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_SCHEDTEST_OK" build/qemu-serial.log
           grep -q "AURORA_HEAP_DYNAMIC_OK" build/qemu-serial.log
