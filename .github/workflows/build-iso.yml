@@ -96,9 +96,14 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
+          for key in p m m t e s t ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
           sleep 1
           grep -q "AURORA_CMD_CPUINFO_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_MEMINFO_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_PMMTEST_OK" build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
