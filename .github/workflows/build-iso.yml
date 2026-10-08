@@ -235,10 +235,14 @@ jobs:
           grep -q "AURORA_CMD_RMDIR_OK" build/qemu-serial.log
           echo "Aurora OS FAT16 nested write/remove test passed."
           echo "Aurora OS keyboard IRQ and shell command test passed."
+          printf "quit\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock || true
+          for i in $(seq 1 20); do
+            if ! kill -0 $QEMU_PID 2>/dev/null; then break; fi
+            sleep 0.1
+          done
           kill $QEMU_PID 2>/dev/null || true
-          sleep 0.2
-          kill -9 $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
+          echo "AURORA_CI_QEMU_CLEANUP_OK"
 
       - name: Validate ISO exists
         run: |
