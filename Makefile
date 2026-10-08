@@ -1,0 +1,33 @@
+CC ?= gcc
+AS ?= nasm
+LD ?= ld
+
+CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
+LDFLAGS = -m elf_i386 -T linker.ld
+
+OBJS = build/boot.o build/kernel.o build/vga.o build/pci.o
+
+all: build/aurora-kernel.elf
+
+build:
+	mkdir -p build
+
+build/boot.o: arch/x86/boot.asm | build
+	$(AS) -f elf32 $< -o $@
+
+build/kernel.o: kernel/kernel.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+
+build/vga.o: drivers/vga.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+
+build/pci.o: drivers/pci.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+
+build/aurora-kernel.elf: $(OBJS)
+	$(LD) $(LDFLAGS) $(OBJS) -o $@
+
+clean:
+	rm -rf build
+
+.PHONY: all clean
