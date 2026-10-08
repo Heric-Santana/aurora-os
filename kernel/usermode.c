@@ -11,9 +11,9 @@
 #define USER_STACK_TOP  0x40002000u
 static volatile int passed;
 #define USER_FILE_BUFFER 4096u
-static uint8_t user_file_data[USER_FILE_BUFFER];
-static uint32_t user_file_size,user_file_pos;
-static int user_file_open;
+#define USER_FD_MAX 4u
+typedef struct{uint8_t used;uint32_t owner,size,pos;uint8_t data[USER_FILE_BUFFER];} user_fd_t;
+static user_fd_t user_fds[USER_FD_MAX];
 static int user_address_ok(uint32_t address){return address>=0x40000000u&&address<0xC0000000u;}
 static int copy_from_user(void*dst,uint32_t src,uint32_t len){
  uint8_t*d=(uint8_t*)dst;if(!d||(len&&src+len-1u<src))return 0;
@@ -36,9 +36,9 @@ uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,ui
  if(number==0u){serial_write("AURORA_SYSCALL_EXIT_OK\n");scheduler_terminate(scheduler_current_pid());return 0;}
  if(number==1u){uint32_t n=0;uint8_t ch;if(arg<0x40000000u||arg>=0xC0000000u){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}while(n<256u){if(!copy_from_user_byte(arg+n,&ch)){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}if(!ch)break;terminal_putc((char)ch);n++;}serial_write("AURORA_SYSCALL_WRITE_OK\n");return n;}
  if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");return scheduler_current_pid();}
- if(number==3u){char path[64];uint32_t size=0;if(!copy_user_path(path,arg,sizeof(path))||!fat_read_file(path,user_file_data,USER_FILE_BUFFER,&size))return 0xFFFFFFFFu;user_file_size=size;user_file_pos=0;user_file_open=1;serial_write("AURORA_SYSCALL_OPEN_OK\n");return 3u;}
- if(number==4u){if(arg!=3u||!user_file_open)return 0xFFFFFFFFu;uint32_t count=arg2;if(count>user_file_size-user_file_pos)count=user_file_size-user_file_pos;if(!count)return 0;if(!copy_to_user(arg3,user_file_data+user_file_pos,count))return 0xFFFFFFFFu;user_file_pos+=count;serial_write("AURORA_SYSCALL_READ_OK\n");return count;}
- if(number==5u){if(arg!=3u||!user_file_open)return 0xFFFFFFFFu;user_file_open=0;user_file_size=user_file_pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
+ if(number==3u){char path[64];if(!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;for(uint32_t i=0;i<USER_FD_MAX;i++)if(!user_fds[i].used){uint32_t size=0;if(!fat_read_file(path,user_fds[i].data,USER_FILE_BUFFER,&size))return 0xFFFFFFFFu;user_fds[i].used=1;user_fds[i].owner=scheduler_current_pid();user_fds[i].size=size;user_fds[i].pos=0;serial_write("AURORA_SYSCALL_OPEN_OK\n");return i+3u;}return 0xFFFFFFFFu;}
+ if(number==4u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;uint32_t count=arg2;if(count>f->size-f->pos)count=f->size-f->pos;if(!count)return 0;if(!copy_to_user(arg3,f->data+f->pos,count))return 0xFFFFFFFFu;f->pos+=count;serial_write("AURORA_SYSCALL_READ_OK\n");return count;}
+ if(number==5u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;f->used=0;f->owner=f->size=f->pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
  return 0xFFFFFFFFu;
 }
 int usermode_self_test(void){
