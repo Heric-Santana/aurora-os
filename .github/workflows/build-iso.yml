@@ -91,6 +91,18 @@ jobs:
           fio+=bytes(128)
           fioph=struct.pack('<IIIIIIII',1,0x100,file_base,0,len(fio),len(fio),7,0x1000)
           open('build/FILEIO.ELF','wb').write(eh+fioph+bytes(0x100-len(eh)-len(fioph))+fio)
+          # WRITEIO.ELF: exercise Ring 3 syscall 6 (path, bytes, length).
+          write_path=b'/USER.TXT\\x00'
+          write_data=b'Aurora Ring3 file write!'
+          write_code=bytearray()
+          write_code+=bytes([0xB8,6,0,0,0,0xBB])+struct.pack('<I',base+33)
+          write_code+=bytes([0xB9])+struct.pack('<I',base+33+len(write_path))
+          write_code+=bytes([0xBF])+struct.pack('<I',len(write_data))
+          write_code+=bytes([0xCD,0x80,0xB8,0,0,0,0,0x31,0xDB,0xCD,0x80,0xEB,0xFE])
+          assert len(write_code)==33
+          write_payload=write_code+write_path+write_data
+          write_ph=struct.pack('<IIIIIIII',1,0x100,base,0,len(write_payload),len(write_payload),7,0x1000)
+          open('build/WRITEIO.ELF','wb').write(eh+write_ph+bytes(0x100-len(eh)-len(write_ph))+write_payload)
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
@@ -101,6 +113,7 @@ jobs:
           mcopy -i build/fat.img build/FAULT.ELF ::BIN/FAULT.ELF
           mcopy -i build/fat.img build/BADPTR.ELF ::BIN/BADPTR.ELF
           mcopy -i build/fat.img build/FILEIO.ELF ::BIN/FILEIO.ELF
+          mcopy -i build/fat.img build/WRITEIO.ELF ::BIN/WRITEIO.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -215,6 +228,17 @@ jobs:
           grep -q "AURORA_SYSCALL_CLOSE_OK" build/qemu-serial.log
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_USER_FILE_IO_OK"
+          for key in e x e c spc slash b i n slash w r i t e i o dot e l f ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.05
+          done
+          for i in $(seq 1 50); do
+            if grep -q "AURORA_SYSCALL_FILE_WRITE_OK" build/qemu-serial.log 2>/dev/null; then break; fi
+            sleep 0.2
+          done
+          grep -q "AURORA_SYSCALL_FILE_WRITE_OK" build/qemu-serial.log
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
+          echo "AURORA_USER_FILE_WRITE_OK"
           grep -q "AURORA_FAT_BINARY_READ_OK" build/qemu-serial.log
           grep -q "AURORA_ELF32_OK" build/qemu-serial.log
           grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
