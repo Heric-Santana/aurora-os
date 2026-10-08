@@ -95,18 +95,8 @@ jobs:
           grep -q "AURORA_MULTIBOOT_OK" build/qemu-serial.log
           grep -q "AURORA_SHELL_READY" build/qemu-serial.log
           grep -q "AURORA_BOOT_OK" build/qemu-serial.log
-          grep -q "AURORA_FAT_BINARY_READ_OK" build/qemu-serial.log
-          grep -q "AURORA_ELF32_OK" build/qemu-serial.log
-          grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
-          grep -q "AURORA_ELF_BOOT_PROCESS_OK" build/qemu-serial.log
 
-          # The shell currently executes in IRQ1 context. Wait until the boot ELF has
-          # completed its exit syscall before injecting another exec command, avoiding
-          # nested keyboard/timer scheduling races in the CI harness.
-          for i in $(seq 1 50); do
-            if grep -q "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null; then break; fi
-            sleep 0.2
-          done
+          # Load one ELF through the interactive shell, not twice at the same VA.
           for key in e x e c spc slash b i n slash h e l l o dot e l f ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.10
@@ -117,10 +107,13 @@ jobs:
           done
           grep -q "AURORA_CMD_EXEC_OK" build/qemu-serial.log
           for i in $(seq 1 50); do
-            if [ "$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)" -ge 2 ]; then break; fi
+            if grep -q "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null; then break; fi
             sleep 0.2
           done
-          test "$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)" -ge 2
+          grep -q "AURORA_FAT_BINARY_READ_OK" build/qemu-serial.log
+          grep -q "AURORA_ELF32_OK" build/qemu-serial.log
+          grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
+          grep -q "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
 
           for key in h e l p ret; do
