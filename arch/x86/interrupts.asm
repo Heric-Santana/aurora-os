@@ -85,20 +85,26 @@ irq1_stub:
  iretd
 
 syscall_stub:
+ push ds
+ push es
+ push fs
+ push gs
  pushad
  cld
- mov eax,[esp+28]
- mov edx,[esp+36]
- push edx
- push eax
- call usermode_syscall_probe
- add esp,8
- popad
- add esp,8
  mov ax,0x10
  mov ds,ax
  mov es,ax
  mov fs,ax
  mov gs,ax
+ mov eax,[esp+28]
+ mov edx,[esp+52]
+ push edx
+ push eax
+ call usermode_syscall_probe
  add esp,8
+ popad
+ pop gs
+ pop fs
+ pop es
+ pop ds
  iretd
