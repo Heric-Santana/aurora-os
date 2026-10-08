@@ -31,13 +31,13 @@ static int copy_user_path(char*out,uint32_t src,uint32_t cap){
  for(uint32_t i=0;i<cap-1u;i++){uint8_t ch;if(!copy_from_user_byte(src+i,&ch))return 0;out[i]=(char)ch;if(!ch)return 1;}
  out[cap-1u]=0;return 0;
 }
-uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,uint32_t cs){
+uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,uint32_t arg3,uint32_t cs){
  if((cs&3u)!=3u||!scheduler_current_is_user())return 0xFFFFFFFFu;
  if(number==0u){serial_write("AURORA_SYSCALL_EXIT_OK\n");scheduler_terminate(scheduler_current_pid());return 0;}
  if(number==1u){uint32_t n=0;uint8_t ch;if(arg<0x40000000u||arg>=0xC0000000u){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}while(n<256u){if(!copy_from_user_byte(arg+n,&ch)){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}if(!ch)break;terminal_putc((char)ch);n++;}serial_write("AURORA_SYSCALL_WRITE_OK\n");return n;}
  if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");return scheduler_current_pid();}
  if(number==3u){char path[64];uint32_t size=0;if(!copy_user_path(path,arg,sizeof(path))||!fat_read_file(path,user_file_data,USER_FILE_BUFFER,&size))return 0xFFFFFFFFu;user_file_size=size;user_file_pos=0;user_file_open=1;serial_write("AURORA_SYSCALL_OPEN_OK\n");return 3u;}
- if(number==4u){if(arg!=3u||!user_file_open)return 0xFFFFFFFFu;uint32_t count=arg2;if(count>user_file_size-user_file_pos)count=user_file_size-user_file_pos;if(!count)return 0;if(!copy_to_user(0x40001000u,user_file_data+user_file_pos,count))return 0xFFFFFFFFu;user_file_pos+=count;serial_write("AURORA_SYSCALL_READ_OK\n");return count;}
+ if(number==4u){if(arg!=3u||!user_file_open)return 0xFFFFFFFFu;uint32_t count=arg2;if(count>user_file_size-user_file_pos)count=user_file_size-user_file_pos;if(!count)return 0;if(!copy_to_user(arg3,user_file_data+user_file_pos,count))return 0xFFFFFFFFu;user_file_pos+=count;serial_write("AURORA_SYSCALL_READ_OK\n");return count;}
  if(number==5u){if(arg!=3u||!user_file_open)return 0xFFFFFFFFu;user_file_open=0;user_file_size=user_file_pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
  return 0xFFFFFFFFu;
 }
