@@ -101,6 +101,8 @@ jobs:
           grep -q "AURORA_USER_PROCESS_READY" build/qemu-serial.log
           grep -q "AURORA_RING3_OK" build/qemu-serial.log
           grep -q "AURORA_USER_PROCESS_SYSCALL_OK" build/qemu-serial.log
+          grep -q "AURORA_SYSCALL_GETPID_OK" build/qemu-serial.log
+          grep -q "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log
           grep -q "AURORA_IDT_EXCEPTIONS_READY" build/qemu-serial.log
           grep -q "AURORA_KEYBOARD_READY" build/qemu-serial.log
           grep -q "AURORA_IRQ1" build/qemu-serial.log
