@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <aurora/terminal.h>
+#include <aurora/gdt.h>
 #include <aurora/pci.h>
 #include <aurora/serial.h>
 #include <aurora/interrupts.h>
@@ -11,7 +12,7 @@
 #include <aurora/heap.h>
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
- terminal_init();serial_init();
+ terminal_init();serial_init();gdt_init();
  terminal_write("Aurora OS 0.6-dev\nAurora Kernel / i386\n\n");
  serial_write("AURORA_BOOT_START\nAurora OS 0.6-dev\nAurora Kernel / i386\n");
  if(magic!=MULTIBOOT_BOOTLOADER_MAGIC){terminal_write("PANIC: invalid Multiboot magic\n");serial_write("AURORA_BOOT_FAIL: invalid Multiboot magic\n");for(;;)__asm__ volatile("cli; hlt");}
