@@ -26,9 +26,11 @@ jobs:
             grub-pc-bin \
             grub-common \
             mtools \
+            dosfstools \
             xorriso \
             qemu-system-x86 \
-            socat
+            socat \
+            fdisk
 
       - name: Build Aurora Kernel
         run: make clean all
@@ -46,8 +48,13 @@ jobs:
       - name: Interactive keyboard and shell test in QEMU
         run: |
           rm -f /tmp/aurora-monitor.sock build/qemu-serial.log
-          dd if=/dev/zero of=build/test-disk.img bs=1M count=8
-          printf '\\x55\\xAA' | dd of=build/test-disk.img bs=1 seek=510 conv=notrunc
+          dd if=/dev/zero of=build/test-disk.img bs=1M count=16
+          printf 'n\np\n1\n2048\n\nt\n6\nw\n' | fdisk build/test-disk.img
+          dd if=/dev/zero of=build/fat.img bs=512 count=30720
+          mkfs.fat -F 16 build/fat.img
+          echo 'Hello from the Aurora FAT16 filesystem.' > build/HELLO.TXT
+          mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
+          dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           timeout 25s qemu-system-i386 \
             -m 128M \
             -cdrom build/AuroraOS-0.6-dev-i386.iso \
@@ -120,7 +127,16 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
+          for key in l s ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
+          for key in c a t ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
           sleep 1
+          grep -q "AURORA_FAT16_READY" build/qemu-serial.log
           grep -q "AURORA_ATA_READY" build/qemu-serial.log
           grep -q "AURORA_PAGING_READY" build/qemu-serial.log
           grep -q "AURORA_HEAP_READY" build/qemu-serial.log
@@ -131,6 +147,8 @@ jobs:
           grep -q "AURORA_CMD_HEAPTEST_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_DISKINFO_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_READ0_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_LS_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_CAT_OK" build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
