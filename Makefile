@@ -3,7 +3,7 @@ AS := nasm
 LD := ld
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
-OBJS = build/boot.o build/isr.o build/interrupts.o build/kernel.o build/system.o build/pmm.o build/vga.o build/pci.o build/serial.o build/keyboard.o build/shell.o
+OBJS = build/boot.o build/isr.o build/interrupts.o build/kernel.o build/system.o build/pmm.o build/paging.o build/heap.o build/vga.o build/pci.o build/serial.o build/keyboard.o build/shell.o
 all: build/aurora-kernel.elf
 build:
 	mkdir -p build
@@ -18,6 +18,10 @@ build/kernel.o: kernel/kernel.c | build
 build/system.o: kernel/system.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/pmm.o: kernel/pmm.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/paging.o: kernel/paging.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/heap.o: kernel/heap.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/vga.o: drivers/vga.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
