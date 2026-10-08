@@ -5,7 +5,7 @@ LD := ld
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
 
-OBJS = build/boot.o build/kernel.o build/vga.o build/pci.o
+OBJS = build/boot.o build/kernel.o build/vga.o build/pci.o build/serial.o
 
 all: build/aurora-kernel.elf
 
@@ -22,6 +22,9 @@ build/vga.o: drivers/vga.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
 build/pci.o: drivers/pci.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+
+build/serial.o: drivers/serial.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
 build/aurora-kernel.elf: $(OBJS)
