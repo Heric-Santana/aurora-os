@@ -4,7 +4,7 @@ global usermode_enter
 global usermode_probe
 extern usermode_returned
 usermode_enter:
-    mov eax,[esp+4]
+    mov ecx,[esp+4]
     mov edx,[esp+8]
     cli
     mov ax,0x23
@@ -19,7 +19,7 @@ usermode_enter:
     or ecx,0x200
     push ecx
     push dword 0x1B
-    push eax
+    push ecx
     iretd
 usermode_probe:
     mov eax,0x41555233
