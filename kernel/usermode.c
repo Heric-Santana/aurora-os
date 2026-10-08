@@ -21,11 +21,12 @@ static int copy_to_user(uint32_t dst,const void*src,uint32_t len){
  return 1;
 }
 static int copy_from_user_byte(uint32_t address,uint8_t*out){return copy_from_user(out,address,1u);}
-void usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t cs){
- if((cs&3u)!=3u||!scheduler_current_is_user())return;
- if(number==0u){serial_write("AURORA_SYSCALL_EXIT_OK\n");scheduler_terminate(scheduler_current_pid());return;}
- if(number==1u){uint32_t n=0;uint8_t ch;if(arg<0x40000000u||arg>=0xC0000000u){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return;}while(n<256u){if(!copy_from_user_byte(arg+n,&ch)){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return;}if(!ch)break;terminal_putc((char)ch);n++;}serial_write("AURORA_SYSCALL_WRITE_OK\n");return;}
- if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");}
+uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t cs){
+ if((cs&3u)!=3u||!scheduler_current_is_user())return 0xFFFFFFFFu;
+ if(number==0u){serial_write("AURORA_SYSCALL_EXIT_OK\n");scheduler_terminate(scheduler_current_pid());return 0;}
+ if(number==1u){uint32_t n=0;uint8_t ch;if(arg<0x40000000u||arg>=0xC0000000u){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}while(n<256u){if(!copy_from_user_byte(arg+n,&ch)){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}if(!ch)break;terminal_putc((char)ch);n++;}serial_write("AURORA_SYSCALL_WRITE_OK\n");return n;}
+ if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");return scheduler_current_pid();}
+ return 0xFFFFFFFFu;
 }
 int usermode_self_test(void){
  static const uint8_t probe[]={0xB8,0x02,0x00,0x00,0x00,0xBB,0x33,0x52,0x55,0x41,0xCD,0x80,0xB8,0x01,0x00,0x00,0x00,0x31,0xDB,0xCD,0x80,0xEB,0xFE};
