@@ -1,7 +1,9 @@
 BITS 32
 section .text
 extern exception_handler
+extern irq0_handler
 extern irq1_handler
+global irq0_stub
 global irq1_stub
 %macro ISR_NOERR 1
 global isr%1
@@ -63,6 +65,12 @@ isr_common:
  add esp,20
  popad
  add esp,8
+ iretd
+irq0_stub:
+ pushad
+ cld
+ call irq0_handler
+ popad
  iretd
 irq1_stub:
  pushad
