@@ -1,0 +1,32 @@
+#include <stdint.h>
+#include <aurora/ata.h>
+#include <aurora/io.h>
+#include <aurora/terminal.h>
+#include <aurora/serial.h>
+#define DATA 0x1F0
+#define SECC 0x1F2
+#define LBA0 0x1F3
+#define LBA1 0x1F4
+#define LBA2 0x1F5
+#define DRIVE 0x1F6
+#define STATUS 0x1F7
+#define CMD 0x1F7
+static int present; static char model[41];
+static int wait_busy(void){for(uint32_t i=0;i<1000000;i++)if(!(inb(STATUS)&0x80))return 1;return 0;}
+static int wait_drq(void){for(uint32_t i=0;i<1000000;i++){uint8_t s=inb(STATUS);if(s&1)return 0;if(!(s&0x80)&&(s&8))return 1;}return 0;}
+int ata_init(void){
+ present=0;outb(DRIVE,0xA0);for(int i=0;i<4;i++)(void)inb(STATUS);
+ outb(SECC,0);outb(LBA0,0);outb(LBA1,0);outb(LBA2,0);outb(CMD,0xEC);
+ uint8_t s=inb(STATUS);if(!s)return 0;if(!wait_busy())return 0;
+ if(inb(LBA1)||inb(LBA2))return 0;if(!wait_drq())return 0;
+ uint16_t id[256];for(int i=0;i<256;i++)id[i]=inw(DATA);
+ for(int i=0;i<20;i++){model[i*2]=(char)(id[27+i]>>8);model[i*2+1]=(char)id[27+i];}model[40]=0;
+ present=1;serial_write("AURORA_ATA_READY\n");return 1;
+}
+int ata_present(void){return present;}
+int ata_read_sector(uint32_t lba,void *buf){
+ if(!present||lba>0x0FFFFFFF)return 0;if(!wait_busy())return 0;
+ outb(DRIVE,0xE0|((lba>>24)&0x0F));outb(SECC,1);outb(LBA0,lba);outb(LBA1,lba>>8);outb(LBA2,lba>>16);outb(CMD,0x20);
+ if(!wait_drq())return 0;insw(DATA,buf,256);return 1;
+}
+void ata_print_info(void){terminal_write("ATA primary master: ");if(!present){terminal_write("not detected\n");return;}terminal_write(model);terminal_write("\n");}
