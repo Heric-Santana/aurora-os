@@ -14,6 +14,7 @@ static volatile int passed;
 #define USER_FD_MAX 4u
 typedef struct{uint8_t used;uint32_t owner,size,pos;uint8_t data[USER_FILE_BUFFER];} user_fd_t;
 static user_fd_t user_fds[USER_FD_MAX];
+static uint8_t user_write_buffer[USER_FILE_BUFFER];
 void usermode_close_process_files(uint32_t pid){
  for(uint32_t i=0;i<USER_FD_MAX;i++)if(user_fds[i].used&&user_fds[i].owner==pid){
   user_fds[i].used=0;user_fds[i].owner=0;user_fds[i].size=0;user_fds[i].pos=0;
@@ -43,6 +44,7 @@ uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,ui
  if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");return scheduler_current_pid();}
  if(number==3u){char path[64];if(!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;for(uint32_t i=0;i<USER_FD_MAX;i++)if(!user_fds[i].used){uint32_t size=0;if(!fat_read_file(path,user_fds[i].data,USER_FILE_BUFFER,&size))return 0xFFFFFFFFu;user_fds[i].used=1;user_fds[i].owner=scheduler_current_pid();user_fds[i].size=size;user_fds[i].pos=0;serial_write("AURORA_SYSCALL_OPEN_OK\n");return i+3u;}return 0xFFFFFFFFu;}
  if(number==4u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;uint32_t count=arg2;if(count>f->size-f->pos)count=f->size-f->pos;if(!count)return 0;if(!copy_to_user(arg3,f->data+f->pos,count))return 0xFFFFFFFFu;f->pos+=count;serial_write("AURORA_SYSCALL_READ_OK\n");return count;}
+ if(number==6u){char path[64];if(arg3>USER_FILE_BUFFER||!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;if(arg3&&!copy_from_user(user_write_buffer,arg2,arg3))return 0xFFFFFFFFu;if(!fat_write_bytes(path,user_write_buffer,arg3))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_FILE_WRITE_OK\n");return arg3;}
  if(number==5u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;f->used=0;f->owner=f->size=f->pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
  return 0xFFFFFFFFu;
 }
