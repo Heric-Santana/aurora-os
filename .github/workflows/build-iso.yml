@@ -116,6 +116,12 @@ jobs:
             sleep 0.2
           done
           grep -q "AURORA_CMD_EXEC_OK" build/qemu-serial.log
+          for i in $(seq 1 50); do
+            if [ "$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)" -ge 2 ]; then break; fi
+            sleep 0.2
+          done
+          test "$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)" -ge 2
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
 
           for key in h e l p ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
@@ -139,7 +145,6 @@ jobs:
           grep -q "AURORA_SYSCALL_GETPID_OK" build/qemu-serial.log
           grep -q "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log
           grep -q "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log
-          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           grep -q "AURORA_IDT_EXCEPTIONS_READY" build/qemu-serial.log
           grep -q "AURORA_KEYBOARD_READY" build/qemu-serial.log
           grep -q "AURORA_IRQ1" build/qemu-serial.log
