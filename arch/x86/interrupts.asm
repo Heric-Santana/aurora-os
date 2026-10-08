@@ -68,7 +68,14 @@ isr_common:
  add esp,24
  mov esp,eax
  popad
+ ; scheduler_tick returns an IRQ-style saved frame when it switches tasks,
+ ; but the original exception frame still has vector+error before IRET.
+ ; C returns the selected task ESP; signal a switch by comparing it with the
+ ; current exception register frame and skip vector/error only on no-switch.
+ cmp eax,esp
+ jne .resume_scheduled
  add esp,8
+.resume_scheduled:
  iretd
 irq0_stub:
  pushad
