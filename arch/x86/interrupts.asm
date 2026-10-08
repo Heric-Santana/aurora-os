@@ -3,8 +3,10 @@ section .text
 extern exception_handler
 extern irq0_handler
 extern irq1_handler
+extern usermode_syscall_probe
 global irq0_stub
 global irq1_stub
+global syscall_stub
 %macro ISR_NOERR 1
 global isr%1
 isr%1: push dword 0
@@ -80,4 +82,23 @@ irq1_stub:
  cld
  call irq1_handler
  popad
+ iretd
+
+syscall_stub:
+ pushad
+ cld
+ mov eax,[esp+28]
+ mov edx,[esp+36]
+ push edx
+ push eax
+ call usermode_syscall_probe
+ add esp,8
+ popad
+ add esp,8
+ mov ax,0x10
+ mov ds,ax
+ mov es,ax
+ mov fs,ax
+ mov gs,ax
+ add esp,8
  iretd
