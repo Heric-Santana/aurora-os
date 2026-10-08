@@ -122,6 +122,14 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
+          for key in t i m e r ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
+          for key in t i m e r t e s t ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
           for key in h e a p t e s t ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
@@ -185,6 +193,11 @@ jobs:
           grep -q "AURORA_CMD_PAGING_OK" build/qemu-serial.log
           grep -q "AURORA_PAGING_DYNAMIC_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_PAGINGTEST_OK" build/qemu-serial.log
+          grep -q "AURORA_PIT_READY" build/qemu-serial.log
+          grep -q "AURORA_IRQ0" build/qemu-serial.log
+          grep -q "AURORA_CMD_TIMER_OK" build/qemu-serial.log
+          grep -q "AURORA_PIT_TICK_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_TIMERTEST_OK" build/qemu-serial.log
           grep -q "AURORA_HEAP_DYNAMIC_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_HEAPTEST_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_DISKINFO_OK" build/qemu-serial.log
