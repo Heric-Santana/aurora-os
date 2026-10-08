@@ -59,3 +59,16 @@ uint32_t paging_get_physical_in(uint32_t directory,uint32_t virt){
  if(!directory)return 0;uint32_t*d=(uint32_t*)directory;if(!(d[virt>>22]&PAGE_PRESENT))return 0;uint32_t*t=(uint32_t*)(d[virt>>22]&0xFFFFF000u);
  uint32_t e=t[(virt>>12)&0x3FFu];if(!(e&PAGE_PRESENT))return 0;return(e&0xFFFFF000u)|(virt&0xFFFu);
 }
+
+void paging_destroy_address_space(uint32_t directory){
+ if(!directory||directory==(uint32_t)page_directory)return;
+ uint32_t*d=(uint32_t*)directory;
+ for(uint32_t di=32;di<1024;di++){
+  if(!(d[di]&PAGE_PRESENT))continue;
+  uint32_t*t=(uint32_t*)(d[di]&0xFFFFF000u);
+  for(uint32_t ti=0;ti<1024;ti++)if(t[ti]&PAGE_PRESENT){pmm_free_page(t[ti]&0xFFFFF000u);t[ti]=0;}
+  pmm_free_page(d[di]&0xFFFFF000u);d[di]=0;
+ }
+ pmm_free_page(directory);
+ serial_write("AURORA_ADDRESS_SPACE_FREED\n");
+}
