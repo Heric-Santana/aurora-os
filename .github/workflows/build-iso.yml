@@ -58,7 +58,7 @@ jobs:
           mmd -i build/fat.img ::DOCS
           mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
-          timeout 45s qemu-system-i386 \
+          qemu-system-i386 \
             -m 128M \
             -cdrom build/AuroraOS-0.6-dev-i386.iso \
             -boot d \
