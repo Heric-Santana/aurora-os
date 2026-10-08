@@ -6,25 +6,22 @@
 #define PAGE_WRITE 0x002u
 #define PAGE_SIZE 4096u
 #define TABLE_SPAN (4u*1024u*1024u)
-#define DYNAMIC_TABLES 16
 static uint32_t page_directory[1024] __attribute__((aligned(4096)));
 static uint32_t page_tables[32][1024] __attribute__((aligned(4096)));
-static uint32_t dynamic_tables[DYNAMIC_TABLES][1024] __attribute__((aligned(4096)));
-static uint8_t dynamic_used[DYNAMIC_TABLES];
 static int enabled;
 static void invlpg(uint32_t v){if(enabled)__asm__ volatile("invlpg (%0)"::"r"(v):"memory");}
 static uint32_t* table_for(uint32_t di,int create,uint32_t flags){
  if(page_directory[di]&PAGE_PRESENT)return (uint32_t*)(page_directory[di]&0xFFFFF000u);
  if(!create)return 0;
- for(uint32_t n=0;n<DYNAMIC_TABLES;n++)if(!dynamic_used[n]){
-   dynamic_used[n]=1;for(uint32_t i=0;i<1024;i++)dynamic_tables[n][i]=0;
-   page_directory[di]=((uint32_t)dynamic_tables[n])|PAGE_PRESENT|PAGE_WRITE|(flags&4u);
-   return dynamic_tables[n];
- }
- return 0;
+ uint32_t phys=pmm_alloc_page();if(!phys)return 0;
+ uint32_t*t=(uint32_t*)phys; /* PMM currently allocates from the 128 MiB identity window. */
+ for(uint32_t i=0;i<1024;i++)t[i]=0;
+ page_directory[di]=phys|PAGE_PRESENT|PAGE_WRITE|(flags&4u);
+ if(enabled){uint32_t cr3=(uint32_t)page_directory;__asm__ volatile("mov %0, %%cr3"::"r"(cr3):"memory");}
+ return t;
 }
 void paging_init(void){
- for(uint32_t d=0;d<1024;d++)page_directory[d]=0;for(uint32_t n=0;n<DYNAMIC_TABLES;n++)dynamic_used[n]=0;
+ for(uint32_t d=0;d<1024;d++)page_directory[d]=0;
  for(uint32_t t=0;t<32;t++){for(uint32_t p=0;p<1024;p++){uint32_t phys=t*TABLE_SPAN+p*PAGE_SIZE;page_tables[t][p]=phys|PAGE_PRESENT|PAGE_WRITE;}page_directory[t]=((uint32_t)&page_tables[t][0])|PAGE_PRESENT|PAGE_WRITE;}
  uint32_t cr3=(uint32_t)page_directory;__asm__ volatile("mov %0, %%cr3"::"r"(cr3):"memory");uint32_t cr0;__asm__ volatile("mov %%cr0, %0":"=r"(cr0));cr0|=0x80000000u;__asm__ volatile("mov %0, %%cr0"::"r"(cr0):"memory");__asm__ volatile("jmp 1f\n1:");enabled=1;serial_write("AURORA_PAGING_READY\n");
 }
