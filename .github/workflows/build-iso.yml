@@ -67,8 +67,10 @@ jobs:
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
+          mmd -i build/fat.img ::BIN
           mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
           mcopy -i build/fat.img build/HELLO.ELF ::HELLO.ELF
+          mcopy -i build/fat.img build/HELLO.ELF ::BIN/HELLO.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -98,7 +100,7 @@ jobs:
           grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
           grep -q "AURORA_ELF_BOOT_PROCESS_OK" build/qemu-serial.log
 
-          for key in e x e c spc slash h e l l o dot e l f ret; do
+          for key in e x e c spc slash b i n slash h e l l o dot e l f ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.10
           done
