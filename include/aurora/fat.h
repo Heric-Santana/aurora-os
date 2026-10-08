@@ -6,4 +6,7 @@ int fat_read_root_file(const char *name);
 int fat_cat(const char *name);
 int fat_cd(const char *name);
 void fat_pwd(void);
+int fat_touch(const char *name);
+int fat_mkdir(const char *name);
+int fat_write_file(const char *name,const char *text);
 #endif
