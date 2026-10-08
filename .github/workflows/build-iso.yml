@@ -1,4 +1,4 @@
-name: Build and Boot Test Aurora OS
+name: Build and Interactive Boot Test Aurora OS
 
 on:
   push:
@@ -27,7 +27,8 @@ jobs:
             grub-common \
             mtools \
             xorriso \
-            qemu-system-x86
+            qemu-system-x86 \
+            socat
 
       - name: Build Aurora Kernel
         run: make clean all
@@ -42,22 +43,46 @@ jobs:
           cp iso/boot/grub/grub.cfg build/iso/boot/grub/grub.cfg
           grub-mkrescue -o build/AuroraOS-0.6-dev-i386.iso build/iso
 
-      - name: Boot test in QEMU
+      - name: Interactive keyboard and shell test in QEMU
         run: |
-          set -o pipefail
-          timeout 20s qemu-system-i386 \
+          rm -f /tmp/aurora-monitor.sock build/qemu-serial.log
+          timeout 25s qemu-system-i386 \
             -m 128M \
             -cdrom build/AuroraOS-0.6-dev-i386.iso \
             -boot d \
             -display none \
-            -serial stdio \
+            -serial file:build/qemu-serial.log \
+            -monitor unix:/tmp/aurora-monitor.sock,server=on,wait=off \
             -no-reboot \
-            -no-shutdown | tee build/qemu-serial.log || test $? -eq 124
+            -no-shutdown &
+          QEMU_PID=$!
+
+          for i in $(seq 1 50); do
+            if grep -q "AURORA_SHELL_READY" build/qemu-serial.log 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+
           grep -q "AURORA_BOOT_START" build/qemu-serial.log
           grep -q "AURORA_MULTIBOOT_OK" build/qemu-serial.log
           grep -q "AURORA_SHELL_READY" build/qemu-serial.log
           grep -q "AURORA_BOOT_OK" build/qemu-serial.log
-          echo "Aurora OS boot test passed."
+
+          printf "sendkey h-e-l-p-ret\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+
+          for i in $(seq 1 25); do
+            if grep -q "AURORA_CMD_HELP_OK" build/qemu-serial.log 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+
+          cat build/qemu-serial.log
+          grep -q "AURORA_CMD_HELP_OK" build/qemu-serial.log
+          echo "Aurora OS keyboard IRQ and shell command test passed."
+          kill $QEMU_PID 2>/dev/null || true
+          wait $QEMU_PID 2>/dev/null || true
 
       - name: Validate ISO exists
         run: |
