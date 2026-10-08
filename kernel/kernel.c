@@ -5,29 +5,15 @@
 #include <aurora/interrupts.h>
 #include <aurora/keyboard.h>
 #include <aurora/shell.h>
-
+#include <aurora/system.h>
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
-
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
-    terminal_init(); serial_init();
-    terminal_write("Aurora OS 0.6-dev\nAurora Kernel / i386\n\n");
-    serial_write("AURORA_BOOT_START\nAurora OS 0.6-dev\nAurora Kernel / i386\n");
-
-    if(magic!=MULTIBOOT_BOOTLOADER_MAGIC){
-        terminal_write("PANIC: invalid Multiboot magic\n");
-        serial_write("AURORA_BOOT_FAIL: invalid Multiboot magic\n");
-        for(;;)__asm__ volatile("cli; hlt");
-    }
-
-    terminal_write("Multiboot info: ");terminal_write_hex(multiboot_info);terminal_write("\n");
-    serial_write("AURORA_MULTIBOOT_OK\n");
-
-    pci_scan();
-    keyboard_init();
-    interrupts_init();
-    shell_init();
-
-    serial_write("AURORA_BOOT_OK\n");
-    __asm__ volatile("sti");
-    for(;;)__asm__ volatile("hlt");
+ terminal_init();serial_init();
+ terminal_write("Aurora OS 0.6-dev\nAurora Kernel / i386\n\n");
+ serial_write("AURORA_BOOT_START\nAurora OS 0.6-dev\nAurora Kernel / i386\n");
+ if(magic!=MULTIBOOT_BOOTLOADER_MAGIC){terminal_write("PANIC: invalid Multiboot magic\n");serial_write("AURORA_BOOT_FAIL: invalid Multiboot magic\n");for(;;)__asm__ volatile("cli; hlt");}
+ terminal_write("Multiboot info: ");terminal_write_hex(multiboot_info);terminal_write("\n");serial_write("AURORA_MULTIBOOT_OK\n");
+ system_init(multiboot_info);
+ pci_scan();keyboard_init();interrupts_init();shell_init();
+ serial_write("AURORA_BOOT_OK\n");__asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
 }
