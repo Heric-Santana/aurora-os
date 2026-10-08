@@ -54,9 +54,11 @@ jobs:
           mkfs.fat -F 16 -s 1 build/fat.img
           echo 'Hello from the Aurora FAT16 filesystem.' > build/HELLO.TXT
           echo 'Aurora subdirectory works.' > build/NOTE.TXT
+          printf '\x7fELF\x01\x01\x01' > build/HELLO.ELF
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
           mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
+          mcopy -i build/fat.img build/HELLO.ELF ::HELLO.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
