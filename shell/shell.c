@@ -12,6 +12,7 @@
 #include <aurora/serial.h>
 #include <aurora/pit.h>
 #include <aurora/scheduler.h>
+#include <aurora/elf.h>
 #define INPUT_MAX 64
 static char input[INPUT_MAX]; static size_t length;
 static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
@@ -19,7 +20,7 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging pagingtest heaptest timer timertest sched tasks schedtest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> rm <file> rmdir <dir> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging pagingtest heaptest timer timertest sched tasks schedtest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> rm <file> rmdir <dir> exec <file.elf> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -59,6 +60,7 @@ static void execute(void){input[length]=0;
  else if(starts(input,"write ")){char *p=input+6;while(*p&&*p!=' ')p++;if(!*p)terminal_write("usage: write <file> <text>\n");else{*p=0;if(!fat_write_file(input+6,p+1))terminal_write("write failed.\n");}}
  else if(starts(input,"rmdir ")){if(!fat_rmdir(input+6))terminal_write("rmdir failed.\n");}
  else if(starts(input,"rm ")){if(!fat_rm(input+3))terminal_write("rm failed.\n");}
+ else if(starts(input,"exec ")){int pid=elf_load_process(input+5);if(pid){terminal_write("Started PID ");terminal_write_dec((uint32_t)pid);terminal_write("\n");serial_write("AURORA_CMD_EXEC_OK\n");}else terminal_write("exec failed.\n");}
  else if(streq(input,"lspci"))pci_scan();
  else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
  else if(streq(input,"halt")){terminal_write("System halted.\n");__asm__ volatile("cli");for(;;)__asm__ volatile("hlt");}
