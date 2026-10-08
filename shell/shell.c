@@ -26,7 +26,7 @@ static void execute(void){input[length]=0;
  else if(streq(input,"pmmtest")){
    uint32_t a=pmm_alloc_page(),b=pmm_alloc_page();
    terminal_write("Allocated pages: ");terminal_write_hex(a);terminal_write(" ");terminal_write_hex(b);terminal_write("\n");
-   if(a&&b&&a!=b){pmm_free_page(a);pmm_free_page(b);terminal_write("PMM allocation test: OK\n");serial_write("AURORA_CMD_PMMTEST_OK\n");}
+   if(a&&b&&a!=b&&a<0x08000000u&&b<0x08000000u){uint32_t before=pmm_free_pages();pmm_free_page(a);pmm_free_page(b);uint32_t after=pmm_free_pages();if(after==before+2){terminal_write("PMM allocation test: OK\n");serial_write("AURORA_CMD_PMMTEST_OK\n");}else terminal_write("PMM free test: FAIL\n");}
    else terminal_write("PMM allocation test: FAIL\n");
  }
  else if(streq(input,"paging")){
