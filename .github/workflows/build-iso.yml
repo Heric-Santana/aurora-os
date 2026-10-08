@@ -78,7 +78,7 @@ jobs:
           # close the descriptor, then exit. Syscall ABI: eax=no, ebx=a1,
           # ecx=a2, edi=a3, return value in eax.
           file_base=base
-          path_va=file_base+0x100+74
+          path_va=file_base+0x100+66
           buf_va=file_base+0x100+96
           fio=bytearray()
           fio+=bytes([0xB8,3,0,0,0,0xBB])+struct.pack('<I',path_va)+bytes([0xCD,0x80])
@@ -86,7 +86,7 @@ jobs:
           fio+=bytes([0xB8,1,0,0,0,0xBB])+struct.pack('<I',buf_va)+bytes([0xCD,0x80])
           fio+=bytes([0xB8,5,0,0,0,0xBB,3,0,0,0,0xCD,0x80])
           fio+=bytes([0xB8,0,0,0,0,0x31,0xDB,0xCD,0x80,0xEB,0xFE])
-          fio+=b'/HELLO.TXT\\0'
+          fio+=b'/HELLO.TXT\x00'
           if len(fio)<96: fio+=bytes(96-len(fio))
           fio+=bytes(128)
           fioph=struct.pack('<IIIIIIII',1,0x100,file_base,0,len(fio),len(fio),7,0x1000)
