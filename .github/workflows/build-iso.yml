@@ -54,7 +54,14 @@ jobs:
           mkfs.fat -F 16 -s 1 build/fat.img
           echo 'Hello from the Aurora FAT16 filesystem.' > build/HELLO.TXT
           echo 'Aurora subdirectory works.' > build/NOTE.TXT
-          printf '\x7fELF\x01\x01\x01' > build/HELLO.ELF
+          python3 - <<'PY'
+          import struct
+          code=bytes([0xB8,0x02,0,0,0,0xBB,0x33,0x52,0x55,0x41,0xCD,0x80,0xEB,0xFE])
+          ident=b'\x7fELF'+bytes([1,1,1])+bytes(9)
+          eh=struct.pack('<16sHHIIIIIHHHHHH',ident,2,3,1,0x40100000,52,0,0,52,32,1,0,0,0)
+          ph=struct.pack('<IIIIIIII',1,0x100,0x40100000,0,len(code),len(code),5,0x1000)
+          open('build/HELLO.ELF','wb').write(eh+ph+bytes(0x100-len(eh)-len(ph))+code)
+          PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
           mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
@@ -83,6 +90,10 @@ jobs:
           grep -q "AURORA_MULTIBOOT_OK" build/qemu-serial.log
           grep -q "AURORA_SHELL_READY" build/qemu-serial.log
           grep -q "AURORA_BOOT_OK" build/qemu-serial.log
+          grep -q "AURORA_FAT_BINARY_READ_OK" build/qemu-serial.log
+          grep -q "AURORA_ELF32_OK" build/qemu-serial.log
+          grep -q "AURORA_ELF_PROCESS_READY" build/qemu-serial.log
+          grep -q "AURORA_ELF_BOOT_PROCESS_OK" build/qemu-serial.log
 
           for key in h e l p ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
