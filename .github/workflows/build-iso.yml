@@ -40,14 +40,14 @@ jobs:
           mkdir -p build/iso/boot/grub
           cp build/aurora-kernel.elf build/iso/boot/aurora-kernel.elf
           cp iso/boot/grub/grub.cfg build/iso/boot/grub/grub.cfg
-          grub-mkrescue -o build/AuroraOS-0.5-dev-i386.iso build/iso
+          grub-mkrescue -o build/AuroraOS-0.6-dev-i386.iso build/iso
 
       - name: Boot test in QEMU
         run: |
           set -o pipefail
           timeout 20s qemu-system-i386 \
             -m 128M \
-            -cdrom build/AuroraOS-0.5-dev-i386.iso \
+            -cdrom build/AuroraOS-0.6-dev-i386.iso \
             -boot d \
             -display none \
             -serial stdio \
@@ -55,20 +55,21 @@ jobs:
             -no-shutdown | tee build/qemu-serial.log || test $? -eq 124
           grep -q "AURORA_BOOT_START" build/qemu-serial.log
           grep -q "AURORA_MULTIBOOT_OK" build/qemu-serial.log
+          grep -q "AURORA_SHELL_READY" build/qemu-serial.log
           grep -q "AURORA_BOOT_OK" build/qemu-serial.log
           echo "Aurora OS boot test passed."
 
       - name: Validate ISO exists
         run: |
-          test -s build/AuroraOS-0.5-dev-i386.iso
-          sha256sum build/AuroraOS-0.5-dev-i386.iso
+          test -s build/AuroraOS-0.6-dev-i386.iso
+          sha256sum build/AuroraOS-0.6-dev-i386.iso
 
       - name: Upload Aurora OS ISO and boot log
         uses: actions/upload-artifact@v4
         with:
-          name: AuroraOS-0.5-dev-i386
+          name: AuroraOS-0.6-dev-i386
           path: |
-            build/AuroraOS-0.5-dev-i386.iso
+            build/AuroraOS-0.6-dev-i386.iso
             build/qemu-serial.log
           if-no-files-found: error
           retention-days: 30
