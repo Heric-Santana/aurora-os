@@ -78,8 +78,8 @@ jobs:
           # close the descriptor, then exit. Syscall ABI: eax=no, ebx=a1,
           # ecx=a2, edi=a3, return value in eax.
           file_base=base
-          path_va=file_base+0x100+66
-          buf_va=file_base+0x100+96
+          path_va=file_base+66
+          buf_va=file_base+96
           fio=bytearray()
           fio+=bytes([0xB8,3,0,0,0,0xBB])+struct.pack('<I',path_va)+bytes([0xCD,0x80])
           fio+=bytes([0x89,0xC3,0xB8,4,0,0,0,0xB9,40,0,0,0,0xBF])+struct.pack('<I',buf_va)+bytes([0xCD,0x80])
