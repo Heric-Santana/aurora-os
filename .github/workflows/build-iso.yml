@@ -114,6 +114,7 @@ jobs:
           mcopy -i build/fat.img build/BADPTR.ELF ::BIN/BADPTR.ELF
           mcopy -i build/fat.img build/FILEIO.ELF ::BIN/FILEIO.ELF
           mcopy -i build/fat.img build/WRITEIO.ELF ::BIN/WRITEIO.ELF
+          mcopy -i build/fat.img build/HELLOC.ELF ::BIN/HELLOC.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -179,6 +180,20 @@ jobs:
           test "$serial_reaps" -ge 2
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_MULTI_PROCESS_ISOLATION_OK"
+          # Execute the first ELF compiled from C source using Aurora's userland API.
+          before_write="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x e c spc slash b i n slash h e l l o c dot e l f ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.05
+          done
+          for i in $(seq 1 50); do
+            after_write="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
+            if [ "$after_write" -gt "$before_write" ]; then break; fi
+            sleep 0.2
+          done
+          test "$after_write" -gt "$before_write"
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
+          echo "AURORA_NATIVE_C_USERLAND_OK"
           # Run a process that deliberately touches an unmapped user page.
           for key in e x e c spc slash b i n slash f a u l t dot e l f ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
