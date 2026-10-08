@@ -6,6 +6,7 @@
 #include <aurora/pmm.h>
 #include <aurora/paging.h>
 #include <aurora/heap.h>
+#include <aurora/ata.h>
 #include <aurora/terminal.h>
 #include <aurora/serial.h>
 #define INPUT_MAX 64
@@ -14,7 +15,7 @@ static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}retur
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest diskinfo read0 lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -34,6 +35,8 @@ static void execute(void){input[length]=0;
    if(heap_self_test()){terminal_write("Kernel heap test: OK\n");serial_write("AURORA_CMD_HEAPTEST_OK\n");}
    else terminal_write("Kernel heap test: FAIL\n");
  }
+ else if(streq(input,"diskinfo")){ata_print_info();if(ata_present())serial_write("AURORA_CMD_DISKINFO_OK\n");}
+ else if(streq(input,"read0")){uint8_t sector[512];if(ata_read_sector(0,sector)){terminal_write("LBA0 signature: ");terminal_write_hex(((uint32_t)sector[510]<<8)|sector[511]);terminal_write("\n");serial_write("AURORA_CMD_READ0_OK\n");}else terminal_write("ATA read failed.\n");}
  else if(streq(input,"lspci"))pci_scan();
  else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
  else if(streq(input,"halt")){terminal_write("System halted.\n");__asm__ volatile("cli");for(;;)__asm__ volatile("hlt");}
