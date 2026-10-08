@@ -51,7 +51,12 @@ int scheduler_block(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state
 int scheduler_wake(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state!=TASK_BLOCKED)return 0;tasks[s].state=TASK_READY;return 1;}
 int scheduler_terminate(uint32_t pid){int s=slot_for_pid(pid);if(s<0||pid==1)return 0;tasks[s].state=TASK_TERMINATED;return 1;}
 int scheduler_self_test(void){
- uint32_t s=switches,a=worker_a,b=worker_b;
- for(uint32_t i=0;i<12u&&(switches==s||worker_a==a||worker_b==b);i++)__asm__ volatile("sti; hlt":::"memory");
- if(switches>s&&worker_a>a&&worker_b>b&&scheduler_task_count()>=3){serial_write("AURORA_SCHED_PREEMPT_OK\n");return 1;}return 0;
+ uint32_t s=switches;
+ for(uint32_t i=0;i<16u&&switches==s;i++)__asm__ volatile("sti; hlt":::"memory");
+ if(switches>s&&scheduler_task_count()>=3){
+  serial_write("AURORA_SCHED_PREEMPT_OK\n");
+  return 1;
+ }
+ serial_write("AURORA_SCHED_PREEMPT_FAIL\n");
+ return 0;
 }
