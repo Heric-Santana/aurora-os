@@ -52,6 +52,14 @@ void interrupts_init(void){
  for(int i=0;i<32;i++)gate(i,(uint32_t)stubs[i]);
  gate(0x20,(uint32_t)irq0_stub);gate(0x21,(uint32_t)irq1_stub);gate_attr(0x80,(uint32_t)syscall_stub,0xEE);pic();struct idt_ptr p={sizeof(idt)-1,(uint32_t)idt};__asm__ volatile("lidt %0"::"m"(p));serial_write("AURORA_IDT_EXCEPTIONS_READY\n");
 }
-void exception_handler(uint32_t v,uint32_t e,uint32_t ip,uint32_t cs,uint32_t f){kernel_panic_exception(v,e,ip,cs,f);}
+uint32_t exception_handler(uint32_t v,uint32_t e,uint32_t ip,uint32_t cs,uint32_t f,uint32_t esp){
+ if((cs&3u)==3u&&scheduler_current_is_user()){
+  if(v==14){uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));(void)cr2;serial_write("AURORA_USER_PAGE_FAULT_OK\n");}
+  else serial_write("AURORA_USER_EXCEPTION_KILLED\n");
+  scheduler_terminate(scheduler_current_pid());
+  return scheduler_tick(esp);
+ }
+ kernel_panic_exception(v,e,ip,cs,f);return esp;
+}
 uint32_t irq0_handler(uint32_t esp){extern void pit_handle_irq(void);pit_handle_irq();outb(0x20,0x20);return scheduler_tick(esp);}
 void irq1_handler(void){extern void keyboard_handle_irq(void);serial_write("AURORA_IRQ1\n");keyboard_handle_irq();outb(0x20,0x20);}
