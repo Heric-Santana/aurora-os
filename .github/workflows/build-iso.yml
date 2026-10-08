@@ -159,6 +159,11 @@ jobs:
           for key in w r i t e spc n e w dot t x t spc a u r o r a ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.10; done
           for key in c a t spc n e w dot t x t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.10; done
           for key in m k d i r spc t e s t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.10; done
+          for key in m k d i r spc t e s t slash n e s t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+          for key in w r i t e spc t e s t slash n e s t slash b i g dot t x t spc a b c d e f g h i j k l m n o p q r s t u v x y z ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+          for key in c a t spc slash t e s t slash n e s t slash b i g dot t x t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+          for key in r m spc slash t e s t slash n e s t slash b i g dot t x t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+          for key in r m d i r spc t e s t slash n e s t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
           sleep 1
           cat build/qemu-serial.log
           grep -q "AURORA_FAT16_READY" build/qemu-serial.log
@@ -179,6 +184,8 @@ jobs:
           grep -q "AURORA_CMD_TOUCH_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_WRITE_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_MKDIR_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_RM_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_RMDIR_OK" build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
