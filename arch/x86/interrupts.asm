@@ -58,13 +58,15 @@ isr_common:
  mov ecx,[esp+40]
  mov ebx,[esp+44]
  mov esi,[esp+48]
+ push esp
  push esi
  push ebx
  push ecx
  push edx
  push eax
  call exception_handler
- add esp,20
+ add esp,24
+ mov esp,eax
  popad
  add esp,8
  iretd
