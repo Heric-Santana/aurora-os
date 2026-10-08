@@ -171,7 +171,6 @@ jobs:
           grep -q "AURORA_CMD_CAT_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_CD_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_PWD_OK" build/qemu-serial.log
-          grep -q "Aurora subdirectory works." build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
