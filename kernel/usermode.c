@@ -14,6 +14,11 @@ static volatile int passed;
 #define USER_FD_MAX 4u
 typedef struct{uint8_t used;uint32_t owner,size,pos;uint8_t data[USER_FILE_BUFFER];} user_fd_t;
 static user_fd_t user_fds[USER_FD_MAX];
+void usermode_close_process_files(uint32_t pid){
+ for(uint32_t i=0;i<USER_FD_MAX;i++)if(user_fds[i].used&&user_fds[i].owner==pid){
+  user_fds[i].used=0;user_fds[i].owner=0;user_fds[i].size=0;user_fds[i].pos=0;
+ }
+}
 static int user_address_ok(uint32_t address){return address>=0x40000000u&&address<0xC0000000u;}
 static int copy_from_user(void*dst,uint32_t src,uint32_t len){
  uint8_t*d=(uint8_t*)dst;if(!d||(len&&src+len-1u<src))return 0;
