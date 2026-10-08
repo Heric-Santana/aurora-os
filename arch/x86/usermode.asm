@@ -15,9 +15,9 @@ usermode_enter:
     push dword 0x23
     push edx
     pushfd
-    pop ecx
-    or ecx,0x200
-    push ecx
+    pop ebx
+    or ebx,0x200
+    push ebx
     push dword 0x1B
     push ecx
     iretd
