@@ -1,0 +1,23 @@
+#include <stddef.h>
+#include <aurora/io.h>
+#include <aurora/pci.h>
+#include <aurora/shell.h>
+#include <aurora/terminal.h>
+#include <aurora/serial.h>
+#define INPUT_MAX 64
+static char input[INPUT_MAX]; static size_t length;
+static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
+static void prompt(void){terminal_write("aurora> ");}
+static void execute(void){input[length]=0;
+ if(length==0){}
+ else if(streq(input,"help"))terminal_write("help clear version about lspci reboot halt\n");
+ else if(streq(input,"clear"))terminal_clear();
+ else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
+ else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
+ else if(streq(input,"lspci"))pci_scan();
+ else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
+ else if(streq(input,"halt")){terminal_write("System halted.\n");__asm__ volatile("cli");for(;;)__asm__ volatile("hlt");}
+ else{terminal_write("Unknown command: ");terminal_write(input);terminal_write("\nType 'help'.\n");}
+ length=0;prompt();}
+void shell_init(void){length=0;terminal_write("\nAurora Shell ready. Type 'help'.\n");serial_write("AURORA_SHELL_READY\n");prompt();}
+void shell_input(char c){if(c=='\n'){terminal_write("\n");execute();return;}if(c=='\b'){if(length){--length;terminal_backspace();}return;}if(c=='\t')return;if(length<INPUT_MAX-1){input[length++]=c;terminal_putc(c);}}
