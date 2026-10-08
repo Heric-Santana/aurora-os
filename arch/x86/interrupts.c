@@ -3,6 +3,7 @@
 #include <aurora/interrupts.h>
 #include <aurora/serial.h>
 #include <aurora/panic.h>
+#include <aurora/scheduler.h>
 struct idt_entry{uint16_t lo,sel;uint8_t zero,attr;uint16_t hi;}__attribute__((packed));
 struct idt_ptr{uint16_t limit;uint32_t base;}__attribute__((packed));
 static struct idt_entry idt[256];
@@ -50,5 +51,5 @@ void interrupts_init(void){
  gate(0x20,(uint32_t)irq0_stub);gate(0x21,(uint32_t)irq1_stub);pic();struct idt_ptr p={sizeof(idt)-1,(uint32_t)idt};__asm__ volatile("lidt %0"::"m"(p));serial_write("AURORA_IDT_EXCEPTIONS_READY\n");
 }
 void exception_handler(uint32_t v,uint32_t e,uint32_t ip,uint32_t cs,uint32_t f){kernel_panic_exception(v,e,ip,cs,f);}
-void irq0_handler(void){extern void pit_handle_irq(void);pit_handle_irq();outb(0x20,0x20);}
+uint32_t irq0_handler(uint32_t esp){extern void pit_handle_irq(void);pit_handle_irq();outb(0x20,0x20);return scheduler_tick(esp);}
 void irq1_handler(void){extern void keyboard_handle_irq(void);serial_write("AURORA_IRQ1\n");keyboard_handle_irq();outb(0x20,0x20);}
