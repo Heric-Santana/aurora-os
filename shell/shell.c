@@ -13,10 +13,11 @@
 #define INPUT_MAX 64
 static char input[INPUT_MAX]; static size_t length;
 static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
+static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest diskinfo read0 ls cat lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest diskinfo read0 ls cat <file> cd <dir> pwd lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -38,8 +39,10 @@ static void execute(void){input[length]=0;
  }
  else if(streq(input,"diskinfo")){ata_print_info();if(ata_present())serial_write("AURORA_CMD_DISKINFO_OK\n");}
  else if(streq(input,"read0")){uint8_t sector[512];if(ata_read_sector(0,sector)){terminal_write("LBA0 signature: ");terminal_write_hex(((uint32_t)sector[510]<<8)|sector[511]);terminal_write("\n");serial_write("AURORA_CMD_READ0_OK\n");}else terminal_write("ATA read failed.\n");}
- else if(streq(input,"ls")){if(!fat_list_root())terminal_write("FAT16 root unavailable.\n");}
- else if(streq(input,"cat")){if(!fat_read_root_file("HELLO   TXT"))terminal_write("HELLO.TXT not found.\n");}
+ else if(streq(input,"ls")){if(!fat_list_root())terminal_write("Directory unavailable.\n");}
+ else if(starts(input,"cat ")){if(!fat_cat(input+4))terminal_write("File not found.\n");}
+ else if(starts(input,"cd ")){if(!fat_cd(input+3))terminal_write("Directory not found.\n");}
+ else if(streq(input,"pwd"))fat_pwd();
  else if(streq(input,"lspci"))pci_scan();
  else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
  else if(streq(input,"halt")){terminal_write("System halted.\n");__asm__ volatile("cli");for(;;)__asm__ volatile("hlt");}
