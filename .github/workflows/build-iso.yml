@@ -87,6 +87,18 @@ jobs:
           grep -q "AURORA_IRQ1" build/qemu-serial.log
           grep -q "AURORA_KEY_DOWN" build/qemu-serial.log
           grep -q "AURORA_CMD_HELP_OK" build/qemu-serial.log
+
+          for key in c p u i n f o ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
+          for key in m e m i n f o ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
+          sleep 1
+          grep -q "AURORA_CMD_CPUINFO_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_MEMINFO_OK" build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
