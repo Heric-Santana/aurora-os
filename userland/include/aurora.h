@@ -15,4 +15,7 @@ static inline int32_t aurora_close(int fd){return aurora_syscall3(5,(uint32_t)fd
 /* Overwrites or creates a FAT16 file; currently limited to 4096 bytes/call. */
 static inline int32_t aurora_write_file(const char*path,const void*buf,uint32_t count){return aurora_syscall3(6,(uint32_t)path,(uint32_t)buf,count);}
 static inline void aurora_exit(uint32_t code){(void)aurora_syscall3(0,code,0,0);for(;;){}}
+uint32_t aurora_strlen(const char*s);
+int aurora_streq(const char*a,const char*b);
+void aurora_memset(void*dst,uint8_t v,uint32_t n);
 #endif
