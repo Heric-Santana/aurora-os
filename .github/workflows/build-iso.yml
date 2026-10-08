@@ -115,6 +115,9 @@ jobs:
           mcopy -i build/fat.img build/FILEIO.ELF ::BIN/FILEIO.ELF
           mcopy -i build/fat.img build/WRITEIO.ELF ::BIN/WRITEIO.ELF
           mcopy -i build/fat.img build/HELLOC.ELF ::BIN/HELLOC.ELF
+          mcopy -i build/fat.img build/CAT.ELF ::BIN/CAT.ELF
+          mcopy -i build/fat.img build/WRITE.ELF ::BIN/WRITE.ELF
+          mcopy -i build/fat.img build/ECHO.ELF ::BIN/ECHO.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -194,6 +197,21 @@ jobs:
           test "$after_write" -gt "$before_write"
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_NATIVE_C_USERLAND_OK"
+          # Exercise multiple C applications linked against libaurora.
+          before_open="$(grep -c "AURORA_SYSCALL_OPEN_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x e c spc slash b i n slash c a t dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_open="$(grep -c "AURORA_SYSCALL_OPEN_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_open" -gt "$before_open" ] && break; sleep 0.2; done
+          test "$after_open" -gt "$before_open"
+          before_fw="$(grep -c "AURORA_SYSCALL_FILE_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x e c spc slash b i n slash w r i t e dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_fw="$(grep -c "AURORA_SYSCALL_FILE_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_fw" -gt "$before_fw" ] && break; sleep 0.2; done
+          test "$after_fw" -gt "$before_fw"
+          before_echo="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x e c spc slash b i n slash e c h o dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_echo="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_echo" -gt "$before_echo" ] && break; sleep 0.2; done
+          test "$after_echo" -gt "$before_echo"
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
+          echo "AURORA_LIBAURORA_APPS_OK"
           # Run a process that deliberately touches an unmapped user page.
           for key in e x e c spc slash b i n slash f a u l t dot e l f ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
