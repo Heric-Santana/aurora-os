@@ -1,6 +1,6 @@
-CC ?= gcc
-AS ?= nasm
-LD ?= ld
+CC := gcc
+AS := nasm
+LD := ld
 
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
