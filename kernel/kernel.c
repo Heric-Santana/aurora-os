@@ -13,6 +13,7 @@
 #include <aurora/ata.h>
 #include <aurora/pit.h>
 #include <aurora/scheduler.h>
+#include <aurora/usermode.h>
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
  terminal_init();serial_init();gdt_init();
@@ -25,5 +26,7 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  paging_init();
  heap_init();
  pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();shell_init();scheduler_init();
- serial_write("AURORA_BOOT_OK\n");__asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
+ serial_write("AURORA_BOOT_OK\n");
+ usermode_self_test();
+ __asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
 }
