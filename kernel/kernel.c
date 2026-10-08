@@ -11,7 +11,7 @@
 #include <aurora/paging.h>
 #include <aurora/heap.h>
 #include <aurora/ata.h>
-#include <aurora/ata.h>
+#include <aurora/pit.h>
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
  terminal_init();serial_init();gdt_init();
@@ -23,6 +23,6 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  pmm_init(multiboot_info);
  paging_init();
  heap_init();
- pci_scan();ata_init();keyboard_init();interrupts_init();shell_init();
+ pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();shell_init();
  serial_write("AURORA_BOOT_OK\n");__asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
 }
