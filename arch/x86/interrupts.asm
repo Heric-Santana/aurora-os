@@ -108,13 +108,15 @@ syscall_stub:
  mov eax,[esp+28]
  mov ebx,[esp+16]
  mov ecx,[esp+24]
+ mov edi,[esp+0]
  mov edx,[esp+52]
  push edx
+ push edi
  push ecx
  push ebx
  push eax
  call usermode_syscall_dispatch
- add esp,16
+ add esp,20
  ; pushad saved EAX is the last register slot, 28 bytes above ESP.
  ; Store the dispatcher result there so popad returns it to Ring 3 in EAX.
  mov [esp+28],eax
