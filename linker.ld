@@ -2,8 +2,10 @@ ENTRY(_start)
 SECTIONS
 {
   . = 1M;
-  .text : { *(.multiboot) *(.text*) }
+  kernel_start = .;
+  .text : { KEEP(*(.multiboot)) *(.text*) }
   .rodata : { *(.rodata*) }
   .data : { *(.data*) }
   .bss : { *(COMMON) *(.bss*) }
+  kernel_end = .;
 }
