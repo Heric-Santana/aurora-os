@@ -17,7 +17,7 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest diskinfo read0 ls cat <file> cd <dir> pwd lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
+ else if(streq(input,"help")){terminal_write("help clear version about cpuinfo meminfo pmmtest paging heaptest diskinfo read0 ls cat <file> cd <dir> pwd touch <file> mkdir <dir> write <file> <text> lspci reboot halt\n");serial_write("AURORA_CMD_HELP_OK\n");}
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
@@ -43,6 +43,9 @@ static void execute(void){input[length]=0;
  else if(starts(input,"cat ")){if(!fat_cat(input+4))terminal_write("File not found.\n");}
  else if(starts(input,"cd ")){if(!fat_cd(input+3))terminal_write("Directory not found.\n");}
  else if(streq(input,"pwd"))fat_pwd();
+ else if(starts(input,"touch ")){if(!fat_touch(input+6))terminal_write("touch failed.\n");}
+ else if(starts(input,"mkdir ")){if(!fat_mkdir(input+6))terminal_write("mkdir failed.\n");}
+ else if(starts(input,"write ")){char *p=input+6;while(*p&&*p!=' ')p++;if(!*p)terminal_write("usage: write <file> <text>\n");else{*p=0;if(!fat_write_file(input+6,p+1))terminal_write("write failed.\n");}}
  else if(streq(input,"lspci"))pci_scan();
  else if(streq(input,"reboot")){terminal_write("Rebooting...\n");while(inb(0x64)&2){}outb(0x64,0xFE);}
  else if(streq(input,"halt")){terminal_write("System halted.\n");__asm__ volatile("cli");for(;;)__asm__ volatile("hlt");}
