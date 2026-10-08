@@ -46,6 +46,8 @@ jobs:
       - name: Interactive keyboard and shell test in QEMU
         run: |
           rm -f /tmp/aurora-monitor.sock build/qemu-serial.log
+          dd if=/dev/zero of=build/test-disk.img bs=1M count=8
+          printf '\\x55\\xAA' | dd of=build/test-disk.img bs=1 seek=510 conv=notrunc
           timeout 25s qemu-system-i386 \
             -m 128M \
             -cdrom build/AuroraOS-0.6-dev-i386.iso \
@@ -53,6 +55,7 @@ jobs:
             -display none \
             -serial file:build/qemu-serial.log \
             -monitor unix:/tmp/aurora-monitor.sock,server=on,wait=off \
+            -drive file=build/test-disk.img,format=raw,if=ide \
             -no-reboot \
             -no-shutdown &
           QEMU_PID=$!
@@ -109,7 +112,16 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
+          for key in d i s k i n f o ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
+          for key in r e a d 0 ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.12
+          done
           sleep 1
+          grep -q "AURORA_ATA_READY" build/qemu-serial.log
           grep -q "AURORA_PAGING_READY" build/qemu-serial.log
           grep -q "AURORA_HEAP_READY" build/qemu-serial.log
           grep -q "AURORA_CMD_CPUINFO_OK" build/qemu-serial.log
@@ -117,6 +129,8 @@ jobs:
           grep -q "AURORA_CMD_PMMTEST_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_PAGING_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_HEAPTEST_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_DISKINFO_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_READ0_OK" build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
