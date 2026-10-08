@@ -57,6 +57,8 @@ uint32_t exception_handler(uint32_t v,uint32_t e,uint32_t ip,uint32_t cs,uint32_
   if(v==14){uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));(void)cr2;serial_write("AURORA_USER_PAGE_FAULT_OK\n");}
   else serial_write("AURORA_USER_EXCEPTION_KILLED\n");
   scheduler_terminate(scheduler_current_pid());
+  /* scheduler_tick expects ESP at the saved-register frame. The exception
+     frame begins eight bytes below that because vector+error precede EIP. */
   return scheduler_tick(esp);
  }
  kernel_panic_exception(v,e,ip,cs,f);return esp;
