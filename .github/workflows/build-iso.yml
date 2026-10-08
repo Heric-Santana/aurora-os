@@ -236,6 +236,8 @@ jobs:
           echo "Aurora OS FAT16 nested write/remove test passed."
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
+          sleep 0.2
+          kill -9 $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
 
       - name: Validate ISO exists
