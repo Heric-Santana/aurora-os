@@ -82,7 +82,8 @@ jobs:
           done
 
           cat build/qemu-serial.log
-          grep -q "AURORA_IDT_PIC_READY" build/qemu-serial.log
+          grep -q "AURORA_GDT_READY" build/qemu-serial.log
+          grep -q "AURORA_IDT_EXCEPTIONS_READY" build/qemu-serial.log
           grep -q "AURORA_KEYBOARD_READY" build/qemu-serial.log
           grep -q "AURORA_IRQ1" build/qemu-serial.log
           grep -q "AURORA_KEY_DOWN" build/qemu-serial.log
