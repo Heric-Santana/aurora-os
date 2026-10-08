@@ -11,6 +11,7 @@
 #include <aurora/paging.h>
 #include <aurora/heap.h>
 #include <aurora/ata.h>
+#include <aurora/ata.h>
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
  terminal_init();serial_init();gdt_init();
