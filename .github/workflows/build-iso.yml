@@ -131,7 +131,13 @@ jobs:
             sleep 0.2
           done
           test "$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)" -ge 2
-          serial_reaps="$(grep -c "AURORA_PROCESS_REAP_OK" build/qemu-serial.log 2>/dev/null || true)"
+          # Exit is logged before the scheduler reaps the process, so wait
+          # explicitly for both deferred reclamations instead of racing them.
+          for i in $(seq 1 50); do
+            serial_reaps="$(grep -c "AURORA_PROCESS_REAP_OK" build/qemu-serial.log 2>/dev/null || true)"
+            if [ "$serial_reaps" -ge 2 ]; then break; fi
+            sleep 0.2
+          done
           test "$serial_reaps" -ge 2
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_MULTI_PROCESS_ISOLATION_OK"
