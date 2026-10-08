@@ -1,36 +1,35 @@
 #include <stdint.h>
 #include <aurora/paging.h>
+#include <aurora/pmm.h>
 #include <aurora/serial.h>
-
 #define PAGE_PRESENT 0x001u
-#define PAGE_WRITE   0x002u
-#define PAGE_SIZE    4096u
-#define TABLE_SPAN   (4u*1024u*1024u)
-
+#define PAGE_WRITE 0x002u
+#define PAGE_SIZE 4096u
+#define TABLE_SPAN (4u*1024u*1024u)
+#define DYNAMIC_TABLES 16
 static uint32_t page_directory[1024] __attribute__((aligned(4096)));
 static uint32_t page_tables[32][1024] __attribute__((aligned(4096)));
+static uint32_t dynamic_tables[DYNAMIC_TABLES][1024] __attribute__((aligned(4096)));
+static uint8_t dynamic_used[DYNAMIC_TABLES];
 static int enabled;
-
-void paging_init(void){
- /* Identity-map the first 128 MiB so the current kernel, VGA, Multiboot
-    structures and QEMU test environment remain reachable after PG is set. */
- for(uint32_t d=0;d<1024;d++)page_directory[d]=0;
- for(uint32_t t=0;t<32;t++){
-   for(uint32_t p=0;p<1024;p++){
-     uint32_t phys=t*TABLE_SPAN+p*PAGE_SIZE;
-     page_tables[t][p]=phys|PAGE_PRESENT|PAGE_WRITE;
-   }
-   page_directory[t]=((uint32_t)&page_tables[t][0])|PAGE_PRESENT|PAGE_WRITE;
+static void invlpg(uint32_t v){if(enabled)__asm__ volatile("invlpg (%0)"::"r"(v):"memory");}
+static uint32_t* table_for(uint32_t di,int create,uint32_t flags){
+ if(page_directory[di]&PAGE_PRESENT)return (uint32_t*)(page_directory[di]&0xFFFFF000u);
+ if(!create)return 0;
+ for(uint32_t n=0;n<DYNAMIC_TABLES;n++)if(!dynamic_used[n]){
+   dynamic_used[n]=1;for(uint32_t i=0;i<1024;i++)dynamic_tables[n][i]=0;
+   page_directory[di]=((uint32_t)dynamic_tables[n])|PAGE_PRESENT|PAGE_WRITE|(flags&4u);
+   return dynamic_tables[n];
  }
- uint32_t cr3=(uint32_t)page_directory;
- __asm__ volatile("mov %0, %%cr3"::"r"(cr3):"memory");
- uint32_t cr0;
- __asm__ volatile("mov %%cr0, %0":"=r"(cr0));
- cr0|=0x80000000u;
- __asm__ volatile("mov %0, %%cr0"::"r"(cr0):"memory");
- __asm__ volatile("jmp 1f\n1:");
- enabled=1;
- serial_write("AURORA_PAGING_READY\n");
+ return 0;
 }
-int paging_enabled(void){return enabled;}
-uint32_t paging_directory_address(void){return (uint32_t)page_directory;}
+void paging_init(void){
+ for(uint32_t d=0;d<1024;d++)page_directory[d]=0;for(uint32_t n=0;n<DYNAMIC_TABLES;n++)dynamic_used[n]=0;
+ for(uint32_t t=0;t<32;t++){for(uint32_t p=0;p<1024;p++){uint32_t phys=t*TABLE_SPAN+p*PAGE_SIZE;page_tables[t][p]=phys|PAGE_PRESENT|PAGE_WRITE;}page_directory[t]=((uint32_t)&page_tables[t][0])|PAGE_PRESENT|PAGE_WRITE;}
+ uint32_t cr3=(uint32_t)page_directory;__asm__ volatile("mov %0, %%cr3"::"r"(cr3):"memory");uint32_t cr0;__asm__ volatile("mov %%cr0, %0":"=r"(cr0));cr0|=0x80000000u;__asm__ volatile("mov %0, %%cr0"::"r"(cr0):"memory");__asm__ volatile("jmp 1f\n1:");enabled=1;serial_write("AURORA_PAGING_READY\n");
+}
+int paging_map_page(uint32_t virt,uint32_t phys,uint32_t flags){if((virt|phys)&0xFFFu)return 0;uint32_t di=virt>>22,ti=(virt>>12)&0x3FF;uint32_t*t=table_for(di,1,flags);if(!t||t[ti]&PAGE_PRESENT)return 0;t[ti]=(phys&0xFFFFF000u)|PAGE_PRESENT|(flags&0xFFFu);invlpg(virt);return 1;}
+int paging_unmap_page(uint32_t virt){if(virt&0xFFFu)return 0;uint32_t*t=table_for(virt>>22,0,0);if(!t)return 0;uint32_t ti=(virt>>12)&0x3FF;if(!(t[ti]&PAGE_PRESENT))return 0;t[ti]=0;invlpg(virt);return 1;}
+uint32_t paging_get_physical(uint32_t virt){uint32_t*t=table_for(virt>>22,0,0);if(!t)return 0;uint32_t e=t[(virt>>12)&0x3FF];if(!(e&PAGE_PRESENT))return 0;return (e&0xFFFFF000u)|(virt&0xFFFu);}
+int paging_self_test(void){uint32_t phys=pmm_alloc_page(),virt=0x40000000u;if(!phys)return 0;if(!paging_map_page(virt,phys,PAGE_WRITE)){pmm_free_page(phys);return 0;}volatile uint32_t*p=(volatile uint32_t*)virt;*p=0x41555241u;int ok=(*p==0x41555241u)&&(paging_get_physical(virt)==phys);if(!paging_unmap_page(virt))ok=0;if(paging_get_physical(virt)!=0)ok=0;pmm_free_page(phys);if(ok)serial_write("AURORA_PAGING_DYNAMIC_OK\n");return ok;}
+int paging_enabled(void){return enabled;}uint32_t paging_directory_address(void){return (uint32_t)page_directory;}
