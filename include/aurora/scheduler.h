@@ -8,6 +8,7 @@ uint32_t scheduler_switches(void);
 uint32_t scheduler_task_count(void);
 uint32_t scheduler_current_pid(void);
 uint32_t scheduler_create_kernel_task(void(*entry)(void));
+uint32_t scheduler_create_user_task(uint32_t entry,uint32_t user_esp);
 int scheduler_block(uint32_t pid);
 int scheduler_wake(uint32_t pid);
 int scheduler_terminate(uint32_t pid);
