@@ -34,7 +34,8 @@ int fat_list_root(void){
   for(int o=0;o<512;o+=32){uint8_t *e=&s[o];if(e[0]==0)return shown?1:0;if(e[0]==0xE5||e[11]==0x0F||(e[11]&0x08))continue;
    print_name(e);if(e[11]&0x10)terminal_write("/");terminal_write("\n");shown=1;
   }}
- if(shown){serial_write("AURORA_CMD_LS_OK\n");}\n return shown;
+ if(shown){serial_write("AURORA_CMD_LS_OK\n");}
+ return shown;
 }
 int fat_read_root_file(const char *name){
  if(!ready&&!fat_init())return 0;uint8_t s[512],fat[512];
