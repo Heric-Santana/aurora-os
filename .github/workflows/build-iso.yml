@@ -83,6 +83,8 @@ jobs:
             -no-reboot \
             -no-shutdown &
           QEMU_PID=$!
+          # Always retain guest diagnostics when a grep assertion fails.
+          trap 'status=$?; echo "=== Aurora guest serial (exit $status) ==="; cat build/qemu-serial.log 2>/dev/null || true; if [ "$status" -ne 0 ]; then printf "quit\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock >/dev/null 2>&1 || true; fi; exit "$status"' EXIT
 
           for i in $(seq 1 50); do
             if grep -q "AURORA_SHELL_READY" build/qemu-serial.log 2>/dev/null; then
