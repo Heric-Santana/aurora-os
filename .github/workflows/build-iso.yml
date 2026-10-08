@@ -130,6 +130,10 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
+          for i in $(seq 1 50); do
+            if grep -q "AURORA_CMD_TIMERTEST_OK" build/qemu-serial.log 2>/dev/null; then break; fi
+            sleep 0.2
+          done
           for key in h e a p t e s t ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
