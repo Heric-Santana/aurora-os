@@ -30,7 +30,7 @@ static int slot_for_pid(uint32_t pid){for(uint32_t i=0;i<MAX_TASKS;i++)if(tasks[
 static uint32_t runnable_count(void){uint32_t n=0;for(uint32_t i=0;i<MAX_TASKS;i++)if(tasks[i].state==TASK_READY||tasks[i].state==TASK_RUNNING)n++;return n;}
 uint32_t scheduler_create_kernel_task(void(*entry)(void)){
  if(!entry)return 0;
- for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED||tasks[i].state==TASK_TERMINATED){
+ for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
   tasks[i].esp=make_stack(i,entry);tasks[i].pid=next_pid++;tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_READY;return tasks[i].pid;
  }
  return 0;
@@ -38,7 +38,7 @@ uint32_t scheduler_create_kernel_task(void(*entry)(void)){
 uint32_t scheduler_create_user_task(uint32_t entry,uint32_t user_esp){return scheduler_create_user_task_space(entry,user_esp,paging_directory_address());}
 uint32_t scheduler_create_user_task_space(uint32_t entry,uint32_t user_esp,uint32_t address_space){
  if(!entry||!user_esp||!address_space)return 0;
- for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED||tasks[i].state==TASK_TERMINATED){
+ for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
   tasks[i].esp=make_user_stack(i,entry,user_esp);tasks[i].pid=next_pid++;
   tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=address_space;tasks[i].user=1;tasks[i].state=TASK_READY;
   serial_write("AURORA_USER_PROCESS_READY\n");return tasks[i].pid;
