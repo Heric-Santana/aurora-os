@@ -92,7 +92,7 @@ jobs:
           fioph=struct.pack('<IIIIIIII',1,0x100,file_base,0,len(fio),len(fio),7,0x1000)
           open('build/FILEIO.ELF','wb').write(eh+fioph+bytes(0x100-len(eh)-len(fioph))+fio)
           # WRITEIO.ELF: exercise Ring 3 syscall 6 (path, bytes, length).
-          write_path=b'/USER.TXT\\x00'
+          write_path=b'/USER.TXT'+bytes([0])
           write_data=b'Aurora Ring3 file write!'
           write_code=bytearray()
           write_code+=bytes([0xB8,6,0,0,0,0xBB])+struct.pack('<I',base+33)
