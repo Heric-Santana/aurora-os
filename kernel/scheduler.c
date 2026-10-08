@@ -2,9 +2,10 @@
 #include <aurora/scheduler.h>
 #include <aurora/serial.h>
 #include <aurora/gdt.h>
+#include <aurora/paging.h>
 #define MAX_TASKS 8u
 #define STACK_SIZE 4096u
-typedef struct{uint32_t esp,pid,kstack_top;task_state_t state;uint8_t user;} task_t;
+typedef struct{uint32_t esp,pid,kstack_top,address_space;task_state_t state;uint8_t user;} task_t;
 static task_t tasks[MAX_TASKS];
 static uint8_t stacks[MAX_TASKS-1][STACK_SIZE] __attribute__((aligned(16)));
 static uint32_t current,next_pid,switches;
@@ -29,21 +30,22 @@ static uint32_t runnable_count(void){uint32_t n=0;for(uint32_t i=0;i<MAX_TASKS;i
 uint32_t scheduler_create_kernel_task(void(*entry)(void)){
  if(!entry)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED||tasks[i].state==TASK_TERMINATED){
-  tasks[i].esp=make_stack(i,entry);tasks[i].pid=next_pid++;tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].user=0;tasks[i].state=TASK_READY;return tasks[i].pid;
+  tasks[i].esp=make_stack(i,entry);tasks[i].pid=next_pid++;tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_READY;return tasks[i].pid;
  }
  return 0;
 }
-uint32_t scheduler_create_user_task(uint32_t entry,uint32_t user_esp){
- if(!entry||!user_esp)return 0;
+uint32_t scheduler_create_user_task(uint32_t entry,uint32_t user_esp){return scheduler_create_user_task_space(entry,user_esp,paging_directory_address());}
+uint32_t scheduler_create_user_task_space(uint32_t entry,uint32_t user_esp,uint32_t address_space){
+ if(!entry||!user_esp||!address_space)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED||tasks[i].state==TASK_TERMINATED){
   tasks[i].esp=make_user_stack(i,entry,user_esp);tasks[i].pid=next_pid++;
-  tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].user=1;tasks[i].state=TASK_READY;
+  tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=address_space;tasks[i].user=1;tasks[i].state=TASK_READY;
   serial_write("AURORA_USER_PROCESS_READY\n");return tasks[i].pid;
  }
  return 0;
 }
 void scheduler_init(void){
- for(uint32_t i=0;i<MAX_TASKS;i++){tasks[i].esp=0;tasks[i].pid=0;tasks[i].kstack_top=0;tasks[i].user=0;tasks[i].state=TASK_UNUSED;}
+ for(uint32_t i=0;i<MAX_TASKS;i++){tasks[i].esp=0;tasks[i].pid=0;tasks[i].kstack_top=0;tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_UNUSED;}
  current=0;next_pid=2;switches=worker_a=worker_b=0;tasks[0].pid=1;tasks[0].state=TASK_RUNNING;
  scheduler_create_kernel_task(task_a);scheduler_create_kernel_task(task_b);
  serial_write("AURORA_SCHED_READY\n");
@@ -55,7 +57,7 @@ uint32_t scheduler_tick(uint32_t esp){
  uint32_t next=current;
  for(uint32_t n=0;n<MAX_TASKS;n++){next=(next+1u)%MAX_TASKS;if(tasks[next].state==TASK_READY)break;}
  if(tasks[next].state!=TASK_READY){tasks[current].state=TASK_RUNNING;return esp;}
- current=next;tasks[current].state=TASK_RUNNING;if(tasks[current].user)tss_set_kernel_stack(tasks[current].kstack_top);switches++;
+ current=next;tasks[current].state=TASK_RUNNING;if(tasks[current].user)tss_set_kernel_stack(tasks[current].kstack_top);paging_switch_address_space(tasks[current].address_space?tasks[current].address_space:paging_directory_address());switches++;
  if(switches==1)serial_write("AURORA_SCHED_SWITCH\n");
  return tasks[current].esp;
 }
