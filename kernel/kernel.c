@@ -29,7 +29,5 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();shell_init();scheduler_init();
  serial_write("AURORA_BOOT_OK\n");
  usermode_self_test();
- int elfpid=elf_load_process("/HELLO.ELF");
- if(elfpid)serial_write("AURORA_ELF_BOOT_PROCESS_OK\n");else serial_write("AURORA_ELF_BOOT_PROCESS_FAIL\n");
  __asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
 }
