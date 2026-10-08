@@ -1,4 +1,6 @@
 #ifndef AURORA_USERMODE_H
 #define AURORA_USERMODE_H
+#include <stdint.h>
 int usermode_self_test(void);
+uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t cs);
 #endif
