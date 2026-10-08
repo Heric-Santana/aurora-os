@@ -185,6 +185,7 @@ jobs:
           grep -q "AURORA_CMD_PAGING_OK" build/qemu-serial.log
           grep -q "AURORA_PAGING_DYNAMIC_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_PAGINGTEST_OK" build/qemu-serial.log
+          grep -q "AURORA_HEAP_DYNAMIC_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_HEAPTEST_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_DISKINFO_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_READ0_OK" build/qemu-serial.log
