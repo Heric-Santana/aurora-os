@@ -31,7 +31,7 @@ int fat_init(void){
 int fat_list_root(void){
  if(!ready&&!fat_init())return 0;uint8_t s[512];int shown=0;
  for(uint32_t n=0;n<root_sectors;n++){if(!ata_read_sector(root_lba+n,s))return 0;
-  for(int o=0;o<512;o+=32){uint8_t *e=&s[o];if(e[0]==0)return shown?1:0;if(e[0]==0xE5||e[11]==0x0F||(e[11]&0x08))continue;
+  for(int o=0;o<512;o+=32){uint8_t *e=&s[o];if(e[0]==0){if(shown)serial_write("AURORA_CMD_LS_OK\n");return shown?1:0;}if(e[0]==0xE5||e[11]==0x0F||(e[11]&0x08))continue;
    print_name(e);if(e[11]&0x10)terminal_write("/");terminal_write("\n");shown=1;
   }}
  if(shown){serial_write("AURORA_CMD_LS_OK\n");}
