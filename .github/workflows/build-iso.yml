@@ -53,7 +53,10 @@ jobs:
           dd if=/dev/zero of=build/fat.img bs=512 count=30720
           mkfs.fat -F 16 -s 1 build/fat.img
           echo 'Hello from the Aurora FAT16 filesystem.' > build/HELLO.TXT
+          echo 'Aurora subdirectory works.' > build/NOTE.TXT
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
+          mmd -i build/fat.img ::DOCS
+          mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           timeout 25s qemu-system-i386 \
             -m 128M \
@@ -131,9 +134,25 @@ jobs:
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
             sleep 0.12
           done
-          for key in c a t ret; do
+          for key in c a t spc h e l l o dot t x t ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
-            sleep 0.12
+            sleep 0.10
+          done
+          for key in c d spc d o c s ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.10
+          done
+          for key in p w d ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.10
+          done
+          for key in l s ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.10
+          done
+          for key in c a t spc n o t e dot t x t ret; do
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            sleep 0.10
           done
           sleep 1
           cat build/qemu-serial.log
@@ -150,6 +169,9 @@ jobs:
           grep -q "AURORA_CMD_READ0_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_LS_OK" build/qemu-serial.log
           grep -q "AURORA_CMD_CAT_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_CD_OK" build/qemu-serial.log
+          grep -q "AURORA_CMD_PWD_OK" build/qemu-serial.log
+          grep -q "Aurora subdirectory works." build/qemu-serial.log
           echo "Aurora OS keyboard IRQ and shell command test passed."
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
