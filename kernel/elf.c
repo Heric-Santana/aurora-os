@@ -21,6 +21,16 @@ int elf_load_process(const char*path){
  uint32_t size=0;if(!fat_read_file(path,image,sizeof(image),&size)||size<sizeof(ehdr_t)){serial_write("AURORA_ELF_READ_FAIL\n");return 0;}
  ehdr_t*h=(ehdr_t*)image;
  if(h->ident[0]!=0x7F||h->ident[1]!='E'||h->ident[2]!='L'||h->ident[3]!='F'||h->ident[4]!=1||h->ident[5]!=1||h->machine!=3||h->type!=2||h->phentsize!=sizeof(phdr_t)||h->phoff+(uint32_t)h->phnum*sizeof(phdr_t)>size){serial_write("AURORA_ELF_INVALID\n");return 0;}
+ /* Shared page directory: reject overlapping ELF mappings before copying into read-only pages. */
+ if(paging_get_physical(USER_STACK)){serial_write("AURORA_ELF_ADDRESS_BUSY\n");return 0;}
+ for(uint16_t i=0;i<h->phnum;i++){
+  phdr_t*p=(phdr_t*)(image+h->phoff+(uint32_t)i*h->phentsize);
+  if(p->type!=1)continue;
+  if(!p->memsz||p->memsz<p->filesz||p->vaddr<USER_MIN||p->vaddr>=USER_MAX||p->memsz>USER_MAX-p->vaddr){serial_write("AURORA_ELF_INVALID\n");return 0;}
+  uint32_t first=p->vaddr&0xFFFFF000u;
+  uint32_t last=(p->vaddr+p->memsz+0xFFFu)&0xFFFFF000u;
+  for(uint32_t v=first;v<last;v+=4096u)if(paging_get_physical(v)){serial_write("AURORA_ELF_ADDRESS_BUSY\n");return 0;}
+ }
  for(uint16_t i=0;i<h->phnum;i++){phdr_t*p=(phdr_t*)(image+h->phoff+(uint32_t)i*h->phentsize);if(p->type!=1)continue;if(p->memsz<p->filesz||p->off+p->filesz>size||p->vaddr<USER_MIN||p->vaddr+p->memsz>=USER_MAX||!map_segment(p->vaddr,p->memsz,p->flags)){serial_write("AURORA_ELF_MAP_FAIL\n");return 0;}for(uint32_t n=0;n<p->filesz;n++)((volatile uint8_t*)p->vaddr)[n]=image[p->off+n];}
  uint32_t sp=pmm_alloc_page();if(!sp||!paging_map_page(USER_STACK,sp,PAGING_USER|PAGING_WRITE)){if(sp)pmm_free_page(sp);serial_write("AURORA_ELF_MAP_FAIL\n");return 0;}
  uint32_t pid=scheduler_create_user_task(h->entry,USER_STACK+4096u);if(!pid){serial_write("AURORA_ELF_PROCESS_FAIL\n");return 0;}
