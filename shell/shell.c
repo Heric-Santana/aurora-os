@@ -10,7 +10,10 @@ static int streq(const char*a,const char*b){while(*a&&*b&&*a==*b){++a;++b;}retur
 static void prompt(void){terminal_write("aurora> ");}
 static void execute(void){input[length]=0;
  if(length==0){}
- else if(streq(input,"help"))terminal_write("help clear version about lspci reboot halt\n");
+ else if(streq(input,"help")){
+   terminal_write("help clear version about lspci reboot halt\n");
+   serial_write("AURORA_CMD_HELP_OK\n");
+ }
  else if(streq(input,"clear"))terminal_clear();
  else if(streq(input,"version"))terminal_write("Aurora OS 0.6-dev / i386\n");
  else if(streq(input,"about"))terminal_write("Aurora OS - experimental operating system from scratch.\n");
