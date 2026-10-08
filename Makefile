@@ -4,7 +4,18 @@ LD := ld
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
 OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/usermode_asm.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/scheduler.o build/usermode.o build/elf.o build/vga.o build/pci.o build/ata.o build/fat.o build/serial.o build/pit.o build/keyboard.o build/shell.o
-all: build/aurora-kernel.elf
+all: build/aurora-kernel.elf userland
+
+USER_CFLAGS = -m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -nostdlib -Wall -Wextra -Iuserland/include
+USER_LDFLAGS = -m elf_i386 -T userland/linker.ld
+userland: build/HELLOC.ELF
+build/user-crt0.o: userland/crt0.S | build
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+build/user-hello.o: userland/apps/hello.c | build
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+build/HELLOC.ELF: build/user-crt0.o build/user-hello.o userland/linker.ld
+	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/user-hello.o -o $@
+
 build:
 	mkdir -p build
 build/boot.o: arch/x86/boot.asm | build
@@ -57,4 +68,4 @@ build/aurora-kernel.elf: $(OBJS)
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
 clean:
 	rm -rf build
-.PHONY: all clean
+.PHONY: all clean userland
