@@ -147,6 +147,9 @@ jobs:
           grep -q "AURORA_MULTIBOOT_OK" build/qemu-serial.log
           grep -q "AURORA_SHELL_READY" build/qemu-serial.log
           grep -q "AURORA_BOOT_OK" build/qemu-serial.log
+          # The production boot path should launch the Ring3 shell automatically.
+          for i in $(seq 1 50); do grep -q "AURORA_USER_SHELL_BOOT_OK" build/qemu-serial.log 2>/dev/null && break; sleep 0.2; done
+          grep -q "AURORA_USER_SHELL_BOOT_OK" build/qemu-serial.log
 
           # Load one ELF through the interactive shell, not twice at the same VA.
           for key in e x e c spc slash b i n slash h e l l o dot e l f ret; do
