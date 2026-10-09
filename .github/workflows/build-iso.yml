@@ -291,6 +291,13 @@ jobs:
             for i in $(seq 1 50); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"
           done
+          # Exercise modifiers on the real PS/2 input path and persist the text.
+          for keys in "w r i t e spc slash c a p s dot t x t spc caps_lock r i n g caps_lock" "w r i t e spc slash s h i f t dot t x t spc shift-1 shift-a"; do
+            before=$(grep -c AURORA_SYSCALL_FILE_WRITE_OK build/qemu-serial.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_FILE_WRITE_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+            test "$now" -gt "$before"
+          done
           # Recall a command, then recover a draft using Up and Down.
           for keys in "p w d" "up" "p w up down d"; do
             before=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)
@@ -749,6 +756,13 @@ jobs:
           cmp build/BIG.DAT build/copied-big.dat
           cmp build/EDGE.DAT build/copied-edge.dat
           cmp build/MAX.DAT build/copied-max.dat
+          mcopy -i build/verified-fat.img ::CAPS.TXT build/typed-caps.txt
+          mcopy -i build/verified-fat.img ::SHIFT.TXT build/typed-shift.txt
+          printf 'RING' > build/expected-caps.txt
+          printf '!A' > build/expected-shift.txt
+          cmp build/expected-caps.txt build/typed-caps.txt
+          cmp build/expected-shift.txt build/typed-shift.txt
+          echo "AURORA_MODIFIER_TYPED_BYTES_OK"
           echo "AURORA_STREAMING_COPY_BYTES_OK"
 
       - name: Validate ISO exists
