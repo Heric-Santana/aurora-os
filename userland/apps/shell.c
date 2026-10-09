@@ -17,7 +17,7 @@ static void run(char*cmd){
  if(starts(cmd,"rm ")){if(aurora_unlink(cmd+3)<0)aurora_puts("rm failed\n");return;}
  if(starts(cmd,"rmdir ")){if(aurora_rmdir(cmd+6)<0)aurora_puts("rmdir failed\n");return;}
  if(starts(cmd,"write ")){char*p=cmd+6;while(*p&&*p!=' ')p++;if(!*p){aurora_puts("usage: write <file> <text>\n");return;}*p++=0;if(aurora_write_file(cmd+6,p,aurora_strlen(p))<0)aurora_puts("write failed\n");return;}
- if(starts(cmd,"exec ")){char*p=cmd+5;while(*p==' ')p++;char*a=p;while(*a&&*a!=' ')a++;if(*a){*a++=0;while(*a==' ')a++;}else a=0;int pid=aurora_spawn(p,a);if(pid<0){aurora_puts("exec failed\n");return;}int status;while(!aurora_wait(pid,&status)){}return;}
+ if(same(cmd,"exec")||starts(cmd,"exec ")){char*p=cmd+4;while(*p==' ')p++;if(!*p){aurora_puts("usage: exec <program> [args]\n");return;}char*a=p;while(*a&&*a!=' ')a++;if(*a){*a++=0;while(*a==' ')a++;}else a=0;int pid=aurora_spawn(p,a);if(pid<0){aurora_puts("exec failed\n");return;}int status=0,result;do{result=aurora_wait(pid,&status);}while(result==0);if(result<0)aurora_puts("exec: wait failed\n");else if(status!=0)aurora_puts("exec: program failed\n");return;}
  if(cmd[0])aurora_puts("unknown command; type help\n");
 }
 int main(void){

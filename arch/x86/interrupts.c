@@ -57,7 +57,7 @@ uint32_t exception_handler(uint32_t v,uint32_t e,uint32_t ip,uint32_t cs,uint32_
  if((cs&3u)==3u&&scheduler_current_is_user()){
   if(v==14){uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_write("AURORA_USER_PAGE_FAULT_OK\n");serial_write("AURORA_USER_PF_ADDR=");serial_write_hex(cr2);serial_write("\n");serial_write("AURORA_USER_PF_EIP=");serial_write_hex(ip);serial_write("\n");}
   else serial_write("AURORA_USER_EXCEPTION_KILLED\n");
-  scheduler_terminate(scheduler_current_pid());
+  scheduler_terminate_status(scheduler_current_pid(),128+(int)v);
   /* scheduler_tick expects ESP at the saved-register frame. The exception
      frame begins eight bytes below that because vector+error precede EIP. */
   return scheduler_tick(esp);

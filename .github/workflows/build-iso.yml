@@ -180,6 +180,25 @@ jobs:
           done
           echo "AURORA_RING3_FS_SHELL_OK"
 
+          # The boot Ring3 shell must wait for its own child, including a crash.
+          for keys in "e x e c spc slash b i n slash h e l l o c dot e l f" "e x e c spc slash b i n slash f a u l t dot e l f"; do
+            before_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+            for i in $(seq 1 50); do after_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_wait" -gt "$before_wait" ] && break; sleep 0.2; done
+            test "$after_wait" -gt "$before_wait"
+          done
+          # A nonexistent executable must not strand the shell in wait().
+          before_fail="$(grep -c AURORA_ELF_READ_FAIL build/qemu-serial.log || true)"
+          for key in e x e c spc slash b i n slash a b s e n t dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_fail="$(grep -c AURORA_ELF_READ_FAIL build/qemu-serial.log || true)"; [ "$after_fail" -gt "$before_fail" ] && break; sleep 0.2; done
+          test "$after_fail" -gt "$before_fail"
+          before_pwd="$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)"
+          for key in p w d ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_pwd="$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)"; [ "$after_pwd" -gt "$before_pwd" ] && break; sleep 0.2; done
+          test "$after_pwd" -gt "$before_pwd"
+          ! grep -q AURORA_KERNEL_PANIC build/qemu-serial.log
+          echo "AURORA_RING3_EXEC_WAIT_RECOVERY_OK"
+
           before_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
           for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
           for i in $(seq 1 50); do after_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_boot_shell_exit" -gt "$before_boot_shell_exit" ] && break; sleep 0.2; done
