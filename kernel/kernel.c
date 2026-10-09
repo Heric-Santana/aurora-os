@@ -26,8 +26,13 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  pmm_init(multiboot_info);
  paging_init();
  heap_init();
- pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();shell_init();scheduler_init();
+ pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();scheduler_init();shell_init();
  serial_write("AURORA_BOOT_OK\n");
  usermode_self_test();
+ /* The kernel shell remains available as a recovery console, but normal boot
+    now hands interactive control to the Ring3 shell from /BIN/SHELL.ELF. */
+ int shell_pid=elf_load_process("/BIN/SHELL.ELF");
+ if(shell_pid){serial_write("AURORA_USER_SHELL_BOOT_OK\n");}
+ else{serial_write("AURORA_USER_SHELL_BOOT_FAIL\n");terminal_write("Ring3 shell unavailable; kernel recovery shell active.\n");}
  __asm__ volatile("sti");for(;;)__asm__ volatile("hlt");
 }
