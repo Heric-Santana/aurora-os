@@ -161,9 +161,10 @@ jobs:
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
             "AURORA_SYSCALL_OPEN_OK|c a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_TOUCH_OK|t o u c h spc slash u s e r dot t x t" \
-            "AURORA_SYSCALL_FILE_WRITE_OK|w r i t e spc slash u s e r dot t x t spc r i n g 3" \
-            "AURORA_SYSCALL_MKDIR_OK|m k d i r spc slash u s e r d i r" \
             "AURORA_SYSCALL_UNLINK_OK|r m spc slash u s e r dot t x t" \
+            "AURORA_SYSCALL_FILE_WRITE_OK|w r i t e spc slash u s e r 2 dot t x t spc r i n g 3" \
+            "AURORA_SYSCALL_UNLINK_OK|r m spc slash u s e r 2 dot t x t" \
+            "AURORA_SYSCALL_MKDIR_OK|m k d i r spc slash u s e r d i r" \
             "AURORA_SYSCALL_RMDIR_OK|r m d i r spc slash u s e r d i r"; do
             mark="${spec%%|*}"; keys="${spec#*|}"
             before="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"
