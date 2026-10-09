@@ -81,6 +81,13 @@ jobs:
           gcc -O2 -Wall -Wextra -Iuserland/include tests/pager.c -o build/pager-test
           build/pager-test
 
+      - name: Test shell history and extended keyboard decoding
+        run: |
+          gcc -O2 -Wall -Wextra -Iuserland/include tests/history.c -o build/history-test
+          build/history-test
+          gcc -O2 -Wall -Wextra -Iinclude tests/keydecode.c -o build/keydecode-test
+          build/keydecode-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -271,6 +278,14 @@ jobs:
             for i in $(seq 1 50); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"
           done
+          # Recall a command, then recover a draft using Up and Down.
+          for keys in "p w d" "up" "p w up down d"; do
+            before=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+            test "$now" -gt "$before"
+          done
+          echo "AURORA_RING3_HISTORY_OK"
           # Pager must pause, advance a single line, continue a page, and quit.
           for mode in continue quit; do
             closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)

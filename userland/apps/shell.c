@@ -1,8 +1,10 @@
 #include <aurora.h>
 #include <hexline.h>
 #include <pager.h>
+#include <history.h>
 static char line[128];
 static int running=1;
+static aurora_history_t history;
 static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
 static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return *a==0&&*b==0;}
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
@@ -51,7 +53,8 @@ static void hexdump(const char*path){
 }
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
- if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat more hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep exit\n");return;}
+ if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat more hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep history exit\n");return;}
+ if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
  if(starts(cmd,"stat ")){const char*p=cmd+5;while(*p==' ')p++;aurora_file_info_t info;if(!*p||aurora_stat(p,&info)<0){aurora_puts("stat: unavailable\n");return;}aurora_puts(info.type==2?"directory":"file");aurora_puts(" size: ");print_number(info.size);aurora_puts(" bytes\n");return;}
@@ -77,7 +80,19 @@ static void run(char*cmd){
 int main(void){
  if(aurora_console_mode(1)<0){aurora_puts("shell: console busy\n");return 1;}aurora_puts("\nAurora Ring3 Shell ready. Type help.\naurora$ ");
  uint32_t n=0;
- while(running){char ch;if(aurora_console_read(&ch)<=0){aurora_yield();continue;}if(ch=='\n'){aurora_puts("\n");line[n]=0;run(line);n=0;if(running)aurora_puts("aurora$ ");}else if(ch=='\b'){if(n){n--;aurora_puts("\b \b");}}else if(ch>=' '&&n+1<sizeof(line)){line[n++]=ch;char s[2]={ch,0};aurora_puts(s);}}
+ while(running){
+  char ch;if(aurora_console_read(&ch)<=0){aurora_yield();continue;}
+  if(ch=='\n'){
+   aurora_puts("\n");line[n]=0;history_push(&history,line);run(line);n=0;line[0]=0;if(running)aurora_puts("aurora$ ");
+  }else if(ch==AURORA_KEY_UP||ch==AURORA_KEY_DOWN){
+   line[n]=0;const char*selected=history_move(&history,ch==AURORA_KEY_UP,line);
+   if(selected){while(n){aurora_puts("\b \b");n--;}history_copy(line,selected);n=aurora_strlen(line);aurora_puts(line);}
+  }else if(ch=='\b'){
+   if(n){history.browse=0;n--;line[n]=0;aurora_puts("\b \b");}
+  }else if(ch>=' '&&n+1<sizeof(line)){
+   history.browse=0;line[n++]=ch;line[n]=0;char s[2]={ch,0};aurora_puts(s);
+  }
+ }
  aurora_console_mode(0);aurora_puts("Leaving Ring3 shell.\n");return 0;
 }
 
