@@ -51,6 +51,11 @@ jobs:
           gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/fat-cwd.c -o build/fat-cwd-test
           build/fat-cwd-test
 
+      - name: Test directory path traversal
+        run: |
+          gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/fat-paths.c -o build/fat-paths-test
+          build/fat-paths-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -142,8 +147,10 @@ jobs:
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
+          mmd -i build/fat.img ::DOCS/NEST
           mmd -i build/fat.img ::BIN
           mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
+          mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NEST/NOTE.TXT
           mcopy -i build/fat.img build/HELLO.ELF ::HELLO.ELF
           mcopy -i build/fat.img build/HELLO.ELF ::BIN/HELLO.ELF
           mcopy -i build/fat.img build/BADHDR.ELF ::BIN/BADHDR.ELF
@@ -201,6 +208,7 @@ jobs:
             "AURORA_SYSCALL_GETCWD_OK|p w d" \
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f spc p a t h s" \
             "AURORA_SYSCALL_READDIR_OK|l s" \
             "AURORA_SYSCALL_OPEN_OK|c a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_TOUCH_OK|t o u c h spc slash u s e r dot t x t" \

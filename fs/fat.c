@@ -7,6 +7,8 @@
 static uint32_t part_lba,fat_lba,root_lba,data_lba,root_sectors,total_sectors,data_sectors,cluster_count;
 static uint16_t root_entries,sectors_per_fat,cwd_cluster,cwd_stack[MAX_PATH_DEPTH]; static uint8_t spc,fats,cwd_depth; static int ready;
 static char cwd_names[MAX_PATH_DEPTH][13];
+static void save_cwd(fat_cwd_t*out);
+static void restore_cwd(const fat_cwd_t*in);
 static uint16_t rd16(const uint8_t*p){return p[0]|((uint16_t)p[1]<<8);} static uint32_t rd32(const uint8_t*p){return p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
 static char upper(char c){return c>='a'&&c<='z'?c-32:c;} static void to83(const char*n,char o[11]){for(int i=0;i<11;i++)o[i]=' ';int p=0,e=8;while(*n&&*n!='.'&&*n!='/'&&p<8)o[p++]=upper(*n++);if(*n=='.')n++;while(*n&&*n!='/'&&e<11)o[e++]=upper(*n++);}
 static int eq11(const uint8_t*a,const char*b){for(int i=0;i<11;i++)if(a[i]!=(uint8_t)b[i])return 0;return 1;} static void cp(char*d,const char*s){int i=0;while(s[i]&&s[i]!='/'&&i<12){d[i]=s[i];i++;}d[i]=0;}
@@ -23,7 +25,30 @@ static int resolve_dir(const char*path,uint16_t*dir,const char**leaf){uint16_t d
 int fat_init(void){uint8_t s[512];ready=0;if(!ata_read_sector(0,s)||s[510]!=0x55||s[511]!=0xAA)return 0;part_lba=rd32(s+454);if(!part_lba||!ata_read_sector(part_lba,s))return 0;uint16_t bps=rd16(s+11),res=rd16(s+14);spc=s[13];fats=s[16];root_entries=rd16(s+17);sectors_per_fat=rd16(s+22);total_sectors=rd16(s+19);if(!total_sectors)total_sectors=rd32(s+32);if(bps!=512||!spc||!fats||!sectors_per_fat||!root_entries)return 0;root_sectors=((uint32_t)root_entries*32+511)/512;fat_lba=part_lba+res;root_lba=fat_lba+(uint32_t)fats*sectors_per_fat;data_lba=root_lba+root_sectors;data_sectors=total_sectors-(res+(uint32_t)fats*sectors_per_fat+root_sectors);cluster_count=data_sectors/spc;cwd_cluster=0;cwd_depth=0;ready=1;serial_write("AURORA_FAT16_READY\n");return 1;}
 int fat_list_root(void){if(!ready&&!fat_init())return 0;int r=scan(cwd_cluster,0,0,0,0);if(r>=0)serial_write("AURORA_CMD_LS_OK\n");return r>=0;}
 int fat_cat(const char*path){if(!ready&&!fat_init())return 0;uint16_t d;const char*n;uint8_t e[32],s[512];if(!resolve_dir(path,&d,&n)||!*n||scan(d,n,e,0,0)!=1||(e[11]&16))return 0;uint16_t c=rd16(e+26);uint32_t left=rd32(e+28);while(c>=2&&c<0xFFF8&&left){for(uint8_t q=0;q<spc&&left;q++){if(!ata_read_sector(clba(c)+q,s))return 0;uint32_t take=left>512?512:left;for(uint32_t i=0;i<take;i++)terminal_putc(s[i]);left-=take;}c=next_cluster(c);}terminal_write("\n");serial_write("AURORA_CMD_CAT_OK\n");return left==0;}
-int fat_cd(const char*n){if(!ready&&!fat_init())return 0;if(n[0]=='/'&&!n[1]){cwd_cluster=0;cwd_depth=0;serial_write("AURORA_CMD_CD_OK\n");return 1;}if(n[0]=='.'&&n[1]=='.'&&!n[2]){if(cwd_depth){cwd_depth--;cwd_cluster=cwd_depth?cwd_stack[cwd_depth-1]:0;}serial_write("AURORA_CMD_CD_OK\n");return 1;}uint8_t e[32];if(scan(cwd_cluster,n,e,0,0)!=1||!(e[11]&16)||cwd_depth>=MAX_PATH_DEPTH)return 0;cwd_cluster=rd16(e+26);cwd_stack[cwd_depth]=cwd_cluster;cp(cwd_names[cwd_depth],n);cwd_depth++;serial_write("AURORA_CMD_CD_OK\n");return 1;}
+int fat_cd(const char*path){
+ if(!path||!*path||(!ready&&!fat_init()))return 0;
+ fat_cwd_t candidate;save_cwd(&candidate);
+ const char*p=path;
+ if(*p=='/'){candidate.cluster=0;candidate.depth=0;}
+ while(*p){
+  while(*p=='/')p++;
+  if(!*p)break;
+  char part[13];uint32_t n=0;
+  while(*p&&*p!='/'){if(n>=sizeof(part)-1u)return 0;part[n++]=*p++;}
+  part[n]=0;
+  if(part[0]=='.'&&!part[1])continue;
+  if(part[0]=='.'&&part[1]=='.'&&!part[2]){
+   if(candidate.depth){candidate.depth--;candidate.cluster=candidate.depth?candidate.stack[candidate.depth-1u]:0;}
+   continue;
+  }
+  uint8_t e[32];
+  if(candidate.depth>=MAX_PATH_DEPTH||scan(candidate.cluster,part,e,0,0)!=1||!(e[11]&16))return 0;
+  candidate.cluster=rd16(e+26);
+  candidate.stack[candidate.depth]=candidate.cluster;
+  cp(candidate.names[candidate.depth],part);candidate.depth++;
+ }
+ restore_cwd(&candidate);serial_write("AURORA_CMD_CD_OK\n");return 1;
+}
 void fat_pwd(void){terminal_write("/");for(uint8_t i=0;i<cwd_depth;i++){terminal_write(cwd_names[i]);if(i+1<cwd_depth)terminal_write("/");}terminal_write("\n");serial_write("AURORA_CMD_PWD_OK\n");}
 static int create_at(uint16_t d,const char*n,uint8_t attr,uint16_t cl,uint32_t size){uint8_t s[512];uint32_t l;int o;if(!*n||scan(d,n,0,0,0)==1||!free_slot(d,&l,&o)||!ata_read_sector(l,s))return 0;entry(s+o,n,attr,cl,size);return ata_write_sector(l,s);}
 int fat_touch(const char*path){uint16_t d;const char*n;if(!ready&&!fat_init())return 0;if(!resolve_dir(path,&d,&n)||!create_at(d,n,0x20,0,0))return 0;serial_write("AURORA_CMD_TOUCH_OK\n");return 1;}
