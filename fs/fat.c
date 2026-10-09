@@ -15,7 +15,7 @@ static int eq11(const uint8_t*a,const char*b){for(int i=0;i<11;i++)if(a[i]!=(uin
 static uint32_t clba(uint16_t c){return data_lba+(uint32_t)(c-2)*spc;}
 static uint16_t next_cluster(uint16_t c){uint8_t s[512];uint32_t o=(uint32_t)c*2;if(!ata_read_sector(fat_lba+o/512,s))return 0xFFFF;return rd16(s+o%512);}
 static int fat_set(uint16_t c,uint16_t v){uint8_t s[512];uint32_t o=(uint32_t)c*2;for(uint8_t n=0;n<fats;n++){uint32_t l=fat_lba+(uint32_t)n*sectors_per_fat+o/512;if(!ata_read_sector(l,s))return 0;s[o%512]=v;s[o%512+1]=v>>8;if(!ata_write_sector(l,s))return 0;}return 1;}
-static uint16_t alloc_cluster(void){uint8_t z[512];for(uint32_t x=2;x<cluster_count+2&&x<0xFFF0;x++)if(next_cluster((uint16_t)x)==0){if(!fat_set(x,0xFFFF))return 0;for(int i=0;i<512;i++)z[i]=0;for(uint8_t q=0;q<spc;q++)if(!ata_write_sector(clba(x)+q,z))return 0;return x;}return 0;}
+static uint16_t alloc_cluster(void){uint8_t z[512];for(uint32_t x=2;x<cluster_count+2&&x<0xFFF0;x++)if(next_cluster((uint16_t)x)==0){if(!fat_set(x,0xFFFF))return 0;for(int i=0;i<512;i++)z[i]=0;for(uint8_t q=0;q<spc;q++)if(!ata_write_sector(clba(x)+q,z)){fat_set((uint16_t)x,0);return 0;}return x;}return 0;}
 static void free_chain(uint16_t c){while(c>=2&&c<0xFFF8){uint16_t n=next_cluster(c);fat_set(c,0);c=n;}}
 static void print_name(const uint8_t*e){for(int i=0;i<8&&e[i]!=' ';i++)terminal_putc(e[i]);if(e[8]!=' '){terminal_putc('.');for(int i=8;i<11&&e[i]!=' ';i++)terminal_putc(e[i]);}}
 static int scan(uint16_t dir,const char*name,uint8_t*out,uint32_t*olba,int*ooff){char want[11];if(name)to83(name,want);uint8_t s[512];uint32_t sectors=dir?spc:root_sectors;uint16_t c=dir;for(;;){uint32_t base=dir?clba(c):root_lba;for(uint32_t q=0;q<sectors;q++){if(!ata_read_sector(base+q,s))return -1;for(int o=0;o<512;o+=32){uint8_t*e=s+o;if(e[0]==0)return 0;if(e[0]==0xE5||e[11]==0x0F||(e[11]&8))continue;if(!name){print_name(e);if(e[11]&16)terminal_write("/");terminal_write("\n");continue;}if(eq11(e,want)){if(out)for(int i=0;i<32;i++)out[i]=e[i];if(olba)*olba=base+q;if(ooff)*ooff=o;return 1;}}}if(!dir)break;c=next_cluster(c);if(c<2||c>=0xFFF8)break;}return name?0:1;}
@@ -151,15 +151,40 @@ int fat_stat(const char*path,aurora_file_info_t*out){
  out->size=rd32(e+28);out->type=(e[11]&16)?2u:1u;return 1;
 }
 int fat_copy_file(const char*source,const char*destination){
- static uint8_t copy_buffer[4096];
  if(!source||!*source||!destination||!*destination||(!ready&&!fat_init()))return 0;
- uint16_t sd,dd;const char*sn,*dn;uint8_t se[32],de[32];uint32_t sl,dl;int so,doff;
+ uint16_t sd,dd;const char*sn,*dn;uint8_t se[32],de[32],sector[512];uint32_t sl,dl;int so,doff;
  if(!resolve_dir(source,&sd,&sn)||!*sn||scan(sd,sn,se,&sl,&so)!=1||(se[11]&16))return 0;
  if(!resolve_dir(destination,&dd,&dn)||!*dn)return 0;
  int exists=scan(dd,dn,de,&dl,&doff);
  if(exists<0||(exists==1&&((de[11]&16)||(sl==dl&&so==doff))))return 0;
- uint32_t size=0;
- if(!fat_read_file(source,copy_buffer,sizeof(copy_buffer),&size))return 0;
- if(!fat_write_bytes(destination,copy_buffer,size))return 0;
+ uint32_t size=rd32(se+28),left=size,cluster_bytes=(uint32_t)spc*512u;
+ if(size&&(size-1u)/cluster_bytes+1u>cluster_count)return 0;
+ uint16_t source_cluster=rd16(se+26),first=0,last=0;
+ while(left){
+  if(source_cluster<2u||source_cluster>=0xFFF0u||source_cluster>=cluster_count+2u)goto fail;
+  uint16_t cluster=alloc_cluster();if(!cluster)goto fail;
+  if(!first)first=cluster;
+  if(last&&!fat_set(last,cluster)){fat_set(cluster,0);goto fail;}
+  last=cluster;
+  for(uint32_t q=0;q<spc&&left;q++){
+   if(!ata_read_sector(clba(source_cluster)+q,sector))goto fail;
+   uint32_t take=left>512u?512u:left;
+   for(uint32_t i=take;i<512u;i++)sector[i]=0;
+   if(!ata_write_sector(clba(cluster)+q,sector))goto fail;
+   left-=take;
+  }
+  if(left)source_cluster=next_cluster(source_cluster);
+ }
+ /* Publish the new chain only after every sector has been copied. */
+ if(exists==1){
+  if(!ata_read_sector(dl,sector))goto fail;
+  sector[doff+26]=(uint8_t)first;sector[doff+27]=(uint8_t)(first>>8);
+  for(uint32_t i=0;i<4;i++)sector[doff+28+i]=(uint8_t)(size>>(8u*i));
+  if(!ata_write_sector(dl,sector))goto fail;
+  uint16_t old=rd16(de+26);if(old)free_chain(old);
+ }else if(!create_at(dd,dn,0x20,first,size))goto fail;
  serial_write("AURORA_FAT_COPY_OK\n");return 1;
+fail:
+ if(first)free_chain(first);
+ serial_write("AURORA_FAT_COPY_CLEANUP_OK\n");return 0;
 }

@@ -61,6 +61,11 @@ jobs:
           gcc -m32 -O2 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/process-control.c -o build/process-control-test
           build/process-control-test
 
+      - name: Test streaming copy and failure cleanup
+        run: |
+          gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/fat-copy.c -o build/fat-copy-test
+          build/fat-copy-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -150,7 +155,9 @@ jobs:
           oph=struct.pack('<IIIIIIII',1,0x100,base,0,len(ownerfault),len(ownerfault),5,1)
           open('build/OWNFAULT.ELF','wb').write(eh+oph+bytes(256-len(eh)-len(oph))+ownerfault)
           open('build/BIN.DAT','wb').write(bytes([0,1,255,128,65,0]))
-          open('build/BIG.DAT','wb').write(bytes(5000))
+          open('build/BIG.DAT','wb').write(bytes(i%251 for i in range(5000)))
+          open('build/EDGE.DAT','wb').write(bytes(i%241 for i in range(4097)))
+          open('build/MAX.DAT','wb').write(bytes(i%239 for i in range(4096)))
           open('build/EMPTY.DAT','wb').write(b'')
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
@@ -180,6 +187,8 @@ jobs:
           mcopy -i build/fat.img build/COPYCHK.ELF ::BIN/COPYCHK.ELF
           mcopy -i build/fat.img build/BIN.DAT ::DOCS/BIN.DAT
           mcopy -i build/fat.img build/BIG.DAT ::DOCS/BIG.DAT
+          mcopy -i build/fat.img build/EDGE.DAT ::DOCS/EDGE.DAT
+          mcopy -i build/fat.img build/MAX.DAT ::DOCS/MAX.DAT
           mcopy -i build/fat.img build/EMPTY.DAT ::DOCS/EMPTY.DAT
           mcopy -i build/fat.img build/SHELL.ELF ::BIN/SHELL.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
@@ -664,6 +673,15 @@ jobs:
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
           echo "AURORA_CI_QEMU_CLEANUP_OK"
+          # Read guest-modified FAT after QEMU has stopped, and compare actual bytes.
+          dd if=build/test-disk.img of=build/verified-fat.img bs=512 skip=2048 count=30720 status=none
+          mcopy -i build/verified-fat.img ::DOCS/LARGE.DAT build/copied-big.dat
+          mcopy -i build/verified-fat.img ::DOCS/EDGECP.DAT build/copied-edge.dat
+          mcopy -i build/verified-fat.img ::DOCS/MAXCP.DAT build/copied-max.dat
+          cmp build/BIG.DAT build/copied-big.dat
+          cmp build/EDGE.DAT build/copied-edge.dat
+          cmp build/MAX.DAT build/copied-max.dat
+          echo "AURORA_STREAMING_COPY_BYTES_OK"
 
       - name: Validate ISO exists
         run: |

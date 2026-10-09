@@ -32,7 +32,7 @@ static inline int32_t aurora_process_list(aurora_process_t*buffer,uint32_t capac
 static inline int32_t aurora_kill(uint32_t pid){return aurora_syscall3(19,pid,0,0);}
 typedef struct{uint32_t size,type;} aurora_file_info_t;
 static inline int32_t aurora_stat(const char*path,aurora_file_info_t*info){return aurora_syscall3(20,(uint32_t)path,(uint32_t)info,0);}
-/* Copies regular files up to 4096 bytes; directories and self-copies are rejected. */
+/* Copies regular files sector by sector; directories and self-copies are rejected. */
 static inline int32_t aurora_copy(const char*source,const char*destination){return aurora_syscall3(21,(uint32_t)source,(uint32_t)destination,0);}
 uint32_t aurora_strlen(const char*s);
 int aurora_streq(const char*a,const char*b);
