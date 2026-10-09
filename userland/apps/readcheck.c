@@ -1,6 +1,9 @@
 #include <aurora.h>
 int main(int argc,char**argv){
  if(argc>1&&aurora_streq(argv[1],"leak")){if(aurora_seek(3,0)>=0)return 2;return aurora_open("/docs/readtmp.dat")<0?1:0;}
+ static const uint8_t raw[]={65,0,66,10};
+ if(aurora_console_write(raw,sizeof(raw))!=(int)sizeof(raw))return 19;
+ if(aurora_console_write((void*)0x50000000u,1)>=0||aurora_console_write((void*)0xBFFFFFFFu,2)>=0||aurora_console_write(raw,4097)>=0||aurora_console_write((void*)0,0)!=0)return 20;
  uint8_t b[257];int fd=aurora_open("/docs/big.dat");if(fd<0)return 1;
  if(aurora_read(fd,(void*)0x50000000u,1)>=0)return 2;
  if(aurora_chdir("/")<0)return 3;
@@ -21,5 +24,8 @@ int main(int argc,char**argv){
  int pid=aurora_spawn("/bin/readchk.elf","leak"),status=-1,r;if(pid<0)return 11;
  do{r=aurora_wait(pid,&status);}while(r==0);
  if(r<0||status||aurora_read(fd,b,1)!=1||b[0]!=0||aurora_close(fd)<0||aurora_unlink("/docs/readtmp.dat")<0)return 12;
+ pid=aurora_spawn("/bin/cat.elf","/docs/big.dat");status=-1;if(pid<0)return 21;
+ do{r=aurora_wait(pid,&status);}while(!r);
+ if(r<0||status)return 22;
  aurora_syscall3(2,0x41555233u,0,0);return 0;
 }

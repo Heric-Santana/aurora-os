@@ -95,6 +95,14 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
  }
+ if(number==23u){
+  if(arg2>USER_FILE_BUFFER)return 0xFFFFFFFFu;
+  if(!arg2)return 0;
+  /* Copy the entire range before producing output: errors print no prefix. */
+  if(!copy_from_user(user_write_buffer,arg,arg2))return 0xFFFFFFFFu;
+  for(uint32_t i=0;i<arg2;i++)terminal_putc((char)user_write_buffer[i]);
+  serial_write("AURORA_SYSCALL_CONSOLE_WRITE_OK\n");return arg2;
+ }
  /* Absolute read position: EOF is valid; failed seeks preserve the offset. */
  if(number==22u){
   if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;
