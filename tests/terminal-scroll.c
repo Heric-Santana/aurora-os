@@ -1,12 +1,18 @@
 #include <stdint.h>
+#define AURORA_IO_H
+static uint8_t index_port,crtc[32];
+static void outb(uint16_t port,uint8_t value){if(port==0x3D4)index_port=value;else if(port==0x3D5&&index_port<32)crtc[index_port]=value;}
+static uint16_t hardware_cursor(void){return (uint16_t)((uint16_t)crtc[0x0E]<<8)|crtc[0x0F];}
 static volatile uint16_t screen[80*25];
 #define AURORA_VGA_BUFFER screen
 #include "../drivers/vga.c"
 static int blank_row(uint32_t r){for(uint32_t c=0;c<80;c++)if(screen[r*80+c]!=0x0F20u)return 0;return 1;}
 int main(void){
  terminal_init();
+ if(hardware_cursor()||crtc[0x0A]!=14||crtc[0x0B]!=15)return 12;
  for(uint32_t i=0;i<25;i++){terminal_putc((char)('A'+i));terminal_putc('\n');}
  if(row!=24||col!=0||!blank_row(24))return 1;
+ if(hardware_cursor()!=1920u)return 13;
  for(uint32_t i=0;i<24;i++)if(screen[i*80]!=(uint16_t)(0x0F00u+'B'+i))return 2;
  terminal_write("Z\n");
  if(screen[0]!=0x0F43u||screen[23*80]!=0x0F5Au||!blank_row(24))return 3;
@@ -20,9 +26,14 @@ int main(void){
  terminal_clear();terminal_backspace();if(row||col||!blank_row(0))return 9;
  for(uint32_t i=0;i<80;i++)terminal_putc('x');
  terminal_putc('\b');if(row!=0||col!=79||screen[79]!=0x0F20u)return 10;
+ if(hardware_cursor()!=79u)return 14;
  /* Repeated scrolling must preserve attributes and remain within the buffer. */
  terminal_clear();color=0x1Eu;
  for(uint32_t i=0;i<100;i++){terminal_putc('Q');terminal_putc('\n');}
  if(row!=24||col||screen[0]!=0x1E51u||screen[23*80]!=0x1E51u||screen[24*80]!=0x1E20u)return 11;
+ if(hardware_cursor()!=1920u)return 15;
+ terminal_clear();terminal_write_hex(0x1234);terminal_write_dec(0);terminal_write_dec(25);
+ if(hardware_cursor()!=13u)return 16;
+ terminal_clear();if(hardware_cursor())return 17;
  return 0;
 }

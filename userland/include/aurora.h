@@ -39,6 +39,8 @@ static inline int32_t aurora_spawn(const char*path,const char*args){return auror
 /* Arrow events in the console byte stream; ordinary text remains ASCII. */
 #define AURORA_KEY_UP 0x11
 #define AURORA_KEY_DOWN 0x12
+/* Only the current console owner may clear the terminal. */
+static inline int32_t aurora_console_clear(void){return aurora_syscall3(25,0,0,0);}
 static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
 static inline int32_t aurora_wait(int pid,int*status){return aurora_syscall3(10,(uint32_t)pid,(uint32_t)status,0);}
 static inline int32_t aurora_wait_until_exit(int pid,int*status){int r;while((r=aurora_wait(pid,status))==0){if(aurora_yield()<0)return -1;}return r;}

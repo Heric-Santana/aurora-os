@@ -270,6 +270,7 @@ jobs:
           grep -q "AURORA_SYSCALL_CONSOLE_MODE_OK" build/qemu-serial.log
           # Exercise the filesystem commands now owned by the boot Ring3 shell.
           for spec in \
+            "AURORA_SYSCALL_CONSOLE_CLEAR_OK|c l e a r" \
             "AURORA_SYSCALL_GETCWD_OK|p w d" \
             "AURORA_SYSCALL_PROCESS_LIST_OK|p s" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash p r o c c h k dot e l f" \

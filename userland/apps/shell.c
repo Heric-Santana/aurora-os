@@ -53,7 +53,8 @@ static void hexdump(const char*path){
 }
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
- if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat more hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep history exit\n");return;}
+ if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat more hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep history clear exit\n");return;}
+ if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
