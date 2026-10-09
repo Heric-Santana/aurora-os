@@ -1,4 +1,5 @@
 #include <aurora.h>
+#include <hexline.h>
 static char line[128];
 static int running=1;
 static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
@@ -6,9 +7,25 @@ static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
 static void cat(const char*p){char b[256];int fd=aurora_open(p);if(fd<0){aurora_puts("cat: file not found\n");return;}for(;;){int n=aurora_read(fd,b,sizeof(b));if(n<0){aurora_puts("cat: read failed\n");break;}if(!n)break;if(aurora_console_write(b,(uint32_t)n)!=n){aurora_puts("cat: output failed\n");break;}}aurora_close(fd);aurora_puts("\n");}
+static void hexdump(const char*path){
+ uint8_t data[512];char out[78];uint32_t offset=0;int fd=aurora_open(path);
+ if(fd<0){aurora_puts("hexdump: cannot open file\n");return;}
+ for(;;){
+  int n=aurora_read(fd,data,sizeof(data));
+  if(n<0){aurora_puts("hexdump: read failed\n");break;}
+  if(!n)break;
+  for(uint32_t pos=0;pos<(uint32_t)n;pos+=16u){
+   uint32_t count=(uint32_t)n-pos;if(count>16u)count=16u;
+   uint32_t length=aurora_hexline(out,sizeof(out),offset+pos,data+pos,count);
+   if(!length||aurora_console_write(out,length)!=(int)length){aurora_close(fd);aurora_puts("hexdump: output failed\n");return;}
+  }
+  offset+=(uint32_t)n;
+ }
+ aurora_close(fd);
+}
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
- if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat touch mkdir write rm rmdir exec run ps kill wait stat cp exit\n");return;}
+ if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp exit\n");return;}
  if(starts(cmd,"stat ")){const char*p=cmd+5;while(*p==' ')p++;aurora_file_info_t info;if(!*p||aurora_stat(p,&info)<0){aurora_puts("stat: unavailable\n");return;}aurora_puts(info.type==2?"directory":"file");aurora_puts(" size: ");print_number(info.size);aurora_puts(" bytes\n");return;}
  if(same(cmd,"cp")||starts(cmd,"cp ")){char*p=cmd+2;while(*p==' ')p++;char*d=p;while(*d&&*d!=' ')d++;if(!*p||!*d){aurora_puts("usage: cp <source> <destination>\n");return;}*d++=0;while(*d==' ')d++;char*end=d;while(*end&&*end!=' ')end++;if(*end){*end++=0;while(*end==' ')end++;}if(!*d||*end){aurora_puts("usage: cp <source> <destination>\n");return;}if(aurora_copy(p,d)<0)aurora_puts("cp failed\n");else aurora_puts("file copied\n");return;}
  if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
@@ -18,6 +35,7 @@ static void run(char*cmd){
  if(starts(cmd,"echo ")){aurora_puts(cmd+5);aurora_puts("\n");return;}
  if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
+ if(same(cmd,"hexdump")||starts(cmd,"hexdump ")){const char*p=cmd+7;while(*p==' ')p++;if(!*p)aurora_puts("usage: hexdump <file>\n");else hexdump(p);return;}
  if(starts(cmd,"cat ")){cat(cmd+4);return;}
  if(starts(cmd,"touch ")){if(aurora_touch(cmd+6)<0)aurora_puts("touch failed\n");return;}
  if(starts(cmd,"mkdir ")){if(aurora_mkdir(cmd+6)<0)aurora_puts("mkdir failed\n");return;}

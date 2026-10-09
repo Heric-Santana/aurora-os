@@ -66,6 +66,11 @@ jobs:
           gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/fat-copy.c -o build/fat-copy-test
           build/fat-copy-test
 
+      - name: Test hexadecimal display formatting
+        run: |
+          gcc -O2 -Wall -Wextra -Iuserland/include tests/hexline.c -o build/hexline-test
+          build/hexline-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -235,6 +240,7 @@ jobs:
             "AURORA_SYSCALL_STAT_OK|s t a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_COPY_OK|c p spc n o t e dot t x t spc c o p y dot t x t" \
             "AURORA_SYSCALL_UNLINK_OK|r m spc c o p y dot t x t" \
+            "AURORA_SYSCALL_CONSOLE_WRITE_OK|h e x d u m p spc b i n dot d a t" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c o p y c h k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
