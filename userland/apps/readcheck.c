@@ -1,6 +1,10 @@
 #include <aurora.h>
 int main(int argc,char**argv){
  if(argc>1&&aurora_streq(argv[1],"leak")){if(aurora_seek(3,0)>=0)return 2;return aurora_open("/docs/readtmp.dat")<0?1:0;}
+ uint32_t a,bx=0x12345678u,cx=0xABCDEF01u,dx=0x76543210u,si=0x13579BDFu,di=0x2468ACE0u;
+ __asm__ volatile("int $0x81":"=a"(a),"+b"(bx),"+c"(cx),"+d"(dx),"+S"(si),"+D"(di)::"memory","cc");
+ if(a||bx!=0x12345678u||cx!=0xABCDEF01u||dx!=0x76543210u||si!=0x13579BDFu||di!=0x2468ACE0u)return 23;
+ for(uint32_t i=0;i<8;i++)if(aurora_yield()<0)return 24;
  static const uint8_t raw[]={65,0,66,10};
  if(aurora_console_write(raw,sizeof(raw))!=(int)sizeof(raw))return 19;
  if(aurora_console_write((void*)0x50000000u,1)>=0||aurora_console_write((void*)0xBFFFFFFFu,2)>=0||aurora_console_write(raw,4097)>=0||aurora_console_write((void*)0,0)!=0)return 20;
@@ -22,10 +26,10 @@ int main(int argc,char**argv){
  if(aurora_read(second,b,1)!=1||b[0]!=0||aurora_close(second)<0||aurora_seek(second,0)>=0)return 10;
  fd=aurora_open("/docs/readtmp.dat");if(fd!=3)return 18;
  int pid=aurora_spawn("/bin/readchk.elf","leak"),status=-1,r;if(pid<0)return 11;
- do{r=aurora_wait(pid,&status);}while(r==0);
+ r=aurora_wait_until_exit(pid,&status);
  if(r<0||status||aurora_read(fd,b,1)!=1||b[0]!=0||aurora_close(fd)<0||aurora_unlink("/docs/readtmp.dat")<0)return 12;
  pid=aurora_spawn("/bin/cat.elf","/docs/big.dat");status=-1;if(pid<0)return 21;
- do{r=aurora_wait(pid,&status);}while(!r);
+ r=aurora_wait_until_exit(pid,&status);
  if(r<0||status)return 22;
  aurora_syscall3(2,0x41555233u,0,0);return 0;
 }

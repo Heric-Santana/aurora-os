@@ -7,6 +7,8 @@ static inline int32_t aurora_syscall3(uint32_t n,uint32_t a,uint32_t b,uint32_t 
  __asm__ volatile("int $0x80":"=a"(result):"a"(n),"b"(a),"c"(b),"D"(c):"memory","cc");
  return (int32_t)result;
 }
+/* Dedicated scheduling trap uses the IRQ saved-context layout. */
+static inline int32_t aurora_yield(void){int32_t result;__asm__ volatile("int $0x81":"=a"(result)::"memory","cc");return result;}
 static inline int32_t aurora_getpid(void){return aurora_syscall3(2,0,0,0);}
 static inline int32_t aurora_puts(const char*s){return aurora_syscall3(1,(uint32_t)s,0,0);}
 /* Console output by byte count, including embedded NUL; max 4096/call. */
@@ -24,6 +26,7 @@ static inline int32_t aurora_readdir(const char*path,void*buf,uint32_t count){re
 static inline int32_t aurora_spawn(const char*path,const char*args){return aurora_syscall3(8,(uint32_t)path,(uint32_t)args,0);}
 static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
 static inline int32_t aurora_wait(int pid,int*status){return aurora_syscall3(10,(uint32_t)pid,(uint32_t)status,0);}
+static inline int32_t aurora_wait_until_exit(int pid,int*status){int r;while((r=aurora_wait(pid,status))==0){if(aurora_yield()<0)return -1;}return r;}
 static inline int32_t aurora_console_mode(int enabled){return aurora_syscall3(11,(uint32_t)enabled,0,0);}
 static inline int32_t aurora_chdir(const char*path){return aurora_syscall3(12,(uint32_t)path,0,0);}
 static inline int32_t aurora_getcwd(char*buf,uint32_t cap){return aurora_syscall3(13,(uint32_t)buf,cap,0);}

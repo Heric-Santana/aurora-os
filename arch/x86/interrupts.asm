@@ -3,10 +3,12 @@ section .text
 extern exception_handler
 extern irq0_handler
 extern irq1_handler
+extern user_yield_handler
 extern usermode_syscall_dispatch
 global irq0_stub
 global irq1_stub
 global syscall_stub
+global user_yield_stub
 %macro ISR_NOERR 1
 global isr%1
 isr%1: push dword 0
@@ -125,4 +127,16 @@ syscall_stub:
  pop fs
  pop es
  pop ds
+ iretd
+
+
+; Same saved-register layout as IRQ0, allowing the scheduler to resume either.
+user_yield_stub:
+ pushad
+ cld
+ push esp
+ call user_yield_handler
+ add esp,4
+ mov esp,eax
+ popad
  iretd
