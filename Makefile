@@ -10,7 +10,7 @@ build:
 
 USER_CFLAGS = -m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -nostdlib -Wall -Wextra -Iuserland/include
 USER_LDFLAGS = -m elf_i386 -T userland/linker.ld
-USER_APPS = HELLOC CAT WRITE ECHO
+USER_APPS = HELLOC CAT WRITE ECHO LS SPAWN
 userland: $(addprefix build/,$(addsuffix .ELF,$(USER_APPS)))
 build/user-crt0.o: userland/crt0.S | build
 	$(CC) $(USER_CFLAGS) -c $< -o $@
@@ -24,6 +24,10 @@ build/user-write.o: userland/apps/write.c | build
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 build/user-echo.o: userland/apps/echo.c | build
 	$(CC) $(USER_CFLAGS) -c $< -o $@
+build/user-ls.o: userland/apps/ls.c | build
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+build/user-spawn.o: userland/apps/spawn.c | build
+	$(CC) $(USER_CFLAGS) -c $< -o $@
 build/HELLOC.ELF: build/user-crt0.o build/libaurora.o build/user-hello.o userland/linker.ld
 	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-hello.o -o $@
 build/CAT.ELF: build/user-crt0.o build/libaurora.o build/user-cat.o userland/linker.ld
@@ -32,6 +36,10 @@ build/WRITE.ELF: build/user-crt0.o build/libaurora.o build/user-write.o userland
 	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-write.o -o $@
 build/ECHO.ELF: build/user-crt0.o build/libaurora.o build/user-echo.o userland/linker.ld
 	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-echo.o -o $@
+build/LS.ELF: build/user-crt0.o build/libaurora.o build/user-ls.o userland/linker.ld
+	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-ls.o -o $@
+build/SPAWN.ELF: build/user-crt0.o build/libaurora.o build/user-spawn.o userland/linker.ld
+	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-spawn.o -o $@
 
 build/boot.o: arch/x86/boot.asm | build
 	$(AS) -f elf32 $< -o $@
