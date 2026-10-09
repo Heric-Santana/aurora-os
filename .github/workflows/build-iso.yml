@@ -235,6 +235,12 @@ jobs:
           grep -q "AURORA_SYSCALL_CONSOLE_READ_OK" build/qemu-serial.log
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_RING3_SHELL_OK"
+          # Return keyboard ownership to the kernel shell before kernel-level tests.
+          before_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
+          for i in $(seq 1 50); do after_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_shell_exit" -gt "$before_shell_exit" ] && break; sleep 0.2; done
+          test "$after_shell_exit" -gt "$before_shell_exit"
+
 
 
           # Run a process that deliberately touches an unmapped user page.
