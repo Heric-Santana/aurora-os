@@ -46,6 +46,11 @@ jobs:
           gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/elf-validation.c -o build/elf-validation-test
           build/elf-validation-test
 
+      - name: Test process working directories
+        run: |
+          gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/fat-cwd.c -o build/fat-cwd-test
+          build/fat-cwd-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -155,6 +160,7 @@ jobs:
           mcopy -i build/fat.img build/ECHO.ELF ::BIN/ECHO.ELF
           mcopy -i build/fat.img build/LS.ELF ::BIN/LS.ELF
           mcopy -i build/fat.img build/SPAWN.ELF ::BIN/SPAWN.ELF
+          mcopy -i build/fat.img build/CWDCHECK.ELF ::BIN/CWDCHECK.ELF
           mcopy -i build/fat.img build/SHELL.ELF ::BIN/SHELL.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
@@ -194,6 +200,7 @@ jobs:
           for spec in \
             "AURORA_SYSCALL_GETCWD_OK|p w d" \
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
             "AURORA_SYSCALL_READDIR_OK|l s" \
             "AURORA_SYSCALL_OPEN_OK|c a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_TOUCH_OK|t o u c h spc slash u s e r dot t x t" \

@@ -3,7 +3,7 @@
 #include <aurora/ata.h>
 #include <aurora/terminal.h>
 #include <aurora/serial.h>
-#define MAX_PATH_DEPTH 8
+#define MAX_PATH_DEPTH FAT_PATH_DEPTH
 static uint32_t part_lba,fat_lba,root_lba,data_lba,root_sectors,total_sectors,data_sectors,cluster_count;
 static uint16_t root_entries,sectors_per_fat,cwd_cluster,cwd_stack[MAX_PATH_DEPTH]; static uint8_t spc,fats,cwd_depth; static int ready;
 static char cwd_names[MAX_PATH_DEPTH][13];
@@ -74,4 +74,42 @@ int fat_getcwd_text(char*buffer,uint32_t capacity){
   if(d+1<cwd_depth){if(p+1>=capacity)return 0;buffer[p++]='/';}
  }
  buffer[p]=0;return 1;
+}
+
+#define FAT_PROCESS_CONTEXTS 8u
+static struct{uint32_t pid;fat_cwd_t cwd;} process_cwds[FAT_PROCESS_CONTEXTS];
+static void save_cwd(fat_cwd_t*out){
+ out->cluster=cwd_cluster;out->depth=cwd_depth;
+ for(uint32_t i=0;i<FAT_PATH_DEPTH;i++){out->stack[i]=cwd_stack[i];for(uint32_t j=0;j<13;j++)out->names[i][j]=cwd_names[i][j];}
+}
+static void restore_cwd(const fat_cwd_t*in){
+ cwd_cluster=in->cluster;cwd_depth=in->depth;
+ for(uint32_t i=0;i<FAT_PATH_DEPTH;i++){cwd_stack[i]=in->stack[i];for(uint32_t j=0;j<13;j++)cwd_names[i][j]=in->names[i][j];}
+}
+static int cwd_slot(uint32_t pid,int create){
+ int free=-1;
+ for(uint32_t i=0;i<FAT_PROCESS_CONTEXTS;i++){
+  if(process_cwds[i].pid==pid)return (int)i;
+  if(!process_cwds[i].pid&&free<0)free=(int)i;
+ }
+ if(!create||free<0)return -1;
+ process_cwds[free].pid=pid;
+ uint8_t*p=(uint8_t*)&process_cwds[free].cwd;for(uint32_t i=0;i<sizeof(fat_cwd_t);i++)p[i]=0;
+ return free;
+}
+int fat_process_enter(uint32_t pid,fat_cwd_t*saved){
+ if(!pid||!saved||(!ready&&!fat_init()))return 0;
+ int slot=cwd_slot(pid,1);if(slot<0)return 0;
+ save_cwd(saved);restore_cwd(&process_cwds[slot].cwd);return 1;
+}
+void fat_process_leave(uint32_t pid,const fat_cwd_t*saved){
+ int slot=cwd_slot(pid,0);if(slot>=0)save_cwd(&process_cwds[slot].cwd);
+ restore_cwd(saved);
+}
+int fat_process_inherit(uint32_t pid){
+ if(!pid)return 0;int slot=cwd_slot(pid,1);if(slot<0)return 0;
+ save_cwd(&process_cwds[slot].cwd);serial_write("AURORA_PROCESS_CWD_INHERIT_OK\n");return 1;
+}
+void fat_process_release(uint32_t pid){
+ int slot=cwd_slot(pid,0);if(slot>=0)process_cwds[slot].pid=0;
 }

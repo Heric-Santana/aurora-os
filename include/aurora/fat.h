@@ -1,6 +1,12 @@
 #ifndef AURORA_FAT_H
 #define AURORA_FAT_H
 #include <stdint.h>
+#define FAT_PATH_DEPTH 8
+typedef struct{uint16_t cluster,stack[FAT_PATH_DEPTH];uint8_t depth;char names[FAT_PATH_DEPTH][13];} fat_cwd_t;
+int fat_process_enter(uint32_t pid,fat_cwd_t *saved);
+void fat_process_leave(uint32_t pid,const fat_cwd_t *saved);
+int fat_process_inherit(uint32_t pid);
+void fat_process_release(uint32_t pid);
 int fat_init(void);
 int fat_list_root(void);
 int fat_list_dir_text(const char *path,char *buffer,uint32_t capacity,uint32_t *size);
