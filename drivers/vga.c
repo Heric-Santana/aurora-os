@@ -2,14 +2,26 @@
 #include <stddef.h>
 #include <aurora/terminal.h>
 
-static volatile uint16_t *const VGA=(uint16_t*)0xB8000;
+/* Tests supply a RAM buffer; production writes directly to VGA text memory. */
+#ifndef AURORA_VGA_BUFFER
+#define AURORA_VGA_BUFFER ((volatile uint16_t*)0xB8000)
+#endif
+static volatile uint16_t *const VGA=AURORA_VGA_BUFFER;
 static size_t row,col;
 static uint8_t color=0x0F;
 
+static void next_row(void){
+    if(++row<25)return;
+    for(size_t i=0;i<80*24;i++)VGA[i]=VGA[i+80];
+    for(size_t i=80*24;i<80*25;i++)VGA[i]=((uint16_t)color<<8)|' ';
+    row=24;
+}
 static void putc_raw(char c){
-    if(c=='\n'){col=0;if(++row>=25)row=0;return;}
+    if(c=='\n'){col=0;next_row();return;}
+    if(c=='\r'){col=0;return;}
+    if(c=='\b'){terminal_backspace();return;}
     VGA[row*80+col]=((uint16_t)color<<8)|(uint8_t)c;
-    if(++col>=80){col=0;if(++row>=25)row=0;}
+    if(++col>=80){col=0;next_row();}
 }
 void terminal_clear(void){row=col=0;for(size_t i=0;i<80*25;++i)VGA[i]=((uint16_t)color<<8)|' ';}
 void terminal_init(void){terminal_clear();}

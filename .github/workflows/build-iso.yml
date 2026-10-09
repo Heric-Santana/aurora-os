@@ -71,6 +71,11 @@ jobs:
           gcc -O2 -Wall -Wextra -Iuserland/include tests/hexline.c -o build/hexline-test
           build/hexline-test
 
+      - name: Test terminal scrolling and backspace
+        run: |
+          gcc -O2 -Wall -Wextra -Iinclude tests/terminal-scroll.c -o build/terminal-scroll-test
+          build/terminal-scroll-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
