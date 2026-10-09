@@ -5,6 +5,8 @@ CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclu
 LDFLAGS = -m elf_i386 -T linker.ld
 OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/usermode_asm.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/scheduler.o build/usermode.o build/elf.o build/vga.o build/pci.o build/ata.o build/fat.o build/serial.o build/pit.o build/keyboard.o build/shell.o
 all: build/aurora-kernel.elf userland
+build:
+	mkdir -p build
 
 USER_CFLAGS = -m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -nostdlib -Wall -Wextra -Iuserland/include
 USER_LDFLAGS = -m elf_i386 -T userland/linker.ld
