@@ -12,6 +12,8 @@ static inline int32_t aurora_puts(const char*s){return aurora_syscall3(1,(uint32
 static inline int32_t aurora_open(const char*path){return aurora_syscall3(3,(uint32_t)path,0,0);}
 /* Reads advance the descriptor; calls may return at most 4096 bytes. */
 static inline int32_t aurora_read(int fd,void*buf,uint32_t count){return aurora_syscall3(4,(uint32_t)fd,count,(uint32_t)buf);}
+/* Absolute byte position in [0, file size]; returns 0 or -1. */
+static inline int32_t aurora_seek(int fd,uint32_t position){return aurora_syscall3(22,(uint32_t)fd,position,0);}
 static inline int32_t aurora_close(int fd){return aurora_syscall3(5,(uint32_t)fd,0,0);}
 /* Overwrites or creates a FAT16 file; currently limited to 4096 bytes/call. */
 static inline int32_t aurora_write_file(const char*path,const void*buf,uint32_t count){return aurora_syscall3(6,(uint32_t)path,(uint32_t)buf,count);}

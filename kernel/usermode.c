@@ -95,6 +95,13 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
  }
+ /* Absolute read position: EOF is valid; failed seeks preserve the offset. */
+ if(number==22u){
+  if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;
+  user_fd_t*f=&user_fds[arg-3u];
+  if(!f->used||f->owner!=scheduler_current_pid()||arg2>f->size)return 0xFFFFFFFFu;
+  f->pos=arg2;serial_write("AURORA_SYSCALL_SEEK_OK\n");return 0;
+ }
  if(number==5u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;fat_file_close(&f->ref);f->used=0;f->owner=f->size=f->pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
  return 0xFFFFFFFFu;
 }
