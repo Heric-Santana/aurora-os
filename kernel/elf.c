@@ -52,8 +52,8 @@ static int build_user_stack(uint32_t sp,const char*path,const char*args,uint32_t
  if(argbytes>MAX_ARG_BYTES)return 0;
 
  uint32_t top=USER_STACK+USER_STACK_SIZE;
- uint32_t strings=top-argbytes;
- uint32_t argv_top=(strings&~3u)-(argc+1u)*4u;
+ uint32_t strings=(top-argbytes)&~3u;
+ uint32_t argv_top=strings-(argc+1u)*4u;
  uint32_t useresp=argv_top-12u;
  if(useresp<USER_STACK)return 0;
 
