@@ -203,11 +203,11 @@ jobs:
           for i in $(seq 1 50); do after_open="$(grep -c "AURORA_SYSCALL_OPEN_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_open" -gt "$before_open" ] && break; sleep 0.2; done
           test "$after_open" -gt "$before_open"
           before_fw="$(grep -c "AURORA_SYSCALL_FILE_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
-          for key in e x e c spc slash b i n slash w r i t e dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for key in e x e c spc slash b i n slash w r i t e dot e l f spc slash a r g t e s t dot t x t spc h e l l o ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
           for i in $(seq 1 50); do after_fw="$(grep -c "AURORA_SYSCALL_FILE_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_fw" -gt "$before_fw" ] && break; sleep 0.2; done
           test "$after_fw" -gt "$before_fw"
           before_echo="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
-          for key in e x e c spc slash b i n slash e c h o dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for key in e x e c spc slash b i n slash e c h o dot e l f spc a r g o k ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
           for i in $(seq 1 50); do after_echo="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_echo" -gt "$before_echo" ] && break; sleep 0.2; done
           test "$after_echo" -gt "$before_echo"
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
