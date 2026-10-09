@@ -151,6 +151,16 @@ jobs:
           for i in $(seq 1 50); do grep -q "AURORA_USER_SHELL_BOOT_OK" build/qemu-serial.log 2>/dev/null && break; sleep 0.2; done
           grep -q "AURORA_USER_SHELL_BOOT_OK" build/qemu-serial.log
 
+          # CI compatibility: production boot owns the keyboard in Ring3. Exit the
+          # automatically-started user shell before legacy kernel-shell tests.
+          for i in $(seq 1 50); do grep -q "AURORA_SYSCALL_CONSOLE_MODE_OK" build/qemu-serial.log 2>/dev/null && break; sleep 0.2; done
+          grep -q "AURORA_SYSCALL_CONSOLE_MODE_OK" build/qemu-serial.log
+          before_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
+          for i in $(seq 1 50); do after_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_boot_shell_exit" -gt "$before_boot_shell_exit" ] && break; sleep 0.2; done
+          test "$after_boot_shell_exit" -gt "$before_boot_shell_exit"
+          serial_write_count="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
+
           # Load one ELF through the interactive shell, not twice at the same VA.
           for key in e x e c spc slash b i n slash h e l l o dot e l f ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
