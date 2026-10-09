@@ -16,6 +16,9 @@ static inline int32_t aurora_close(int fd){return aurora_syscall3(5,(uint32_t)fd
 static inline int32_t aurora_write_file(const char*path,const void*buf,uint32_t count){return aurora_syscall3(6,(uint32_t)path,(uint32_t)buf,count);}
 static inline int32_t aurora_readdir(const char*path,void*buf,uint32_t count){return aurora_syscall3(7,(uint32_t)path,(uint32_t)buf,count);}
 static inline int32_t aurora_spawn(const char*path,const char*args){return aurora_syscall3(8,(uint32_t)path,(uint32_t)args,0);}
+static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
+static inline int32_t aurora_wait(int pid,int*status){return aurora_syscall3(10,(uint32_t)pid,(uint32_t)status,0);}
+static inline int32_t aurora_console_mode(int enabled){return aurora_syscall3(11,(uint32_t)enabled,0,0);}
 static inline void aurora_exit(uint32_t code){(void)aurora_syscall3(0,code,0,0);for(;;){}}
 uint32_t aurora_strlen(const char*s);
 int aurora_streq(const char*a,const char*b);
