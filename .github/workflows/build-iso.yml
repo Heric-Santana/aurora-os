@@ -118,6 +118,22 @@ jobs:
           open('build/BADHDR.ELF','wb').write(overflow+ph+bytes(256-len(eh)-len(ph))+payload)
           badentry=bytearray(eh);struct.pack_into('<I',badentry,24,0x50000000)
           open('build/BADENTRY.ELF','wb').write(badentry+ph+bytes(256-len(eh)-len(ph))+payload)
+          # A child must not acquire, read, or release its parent's console.
+          console_probe=bytearray();branches=[]
+          for number,arg in [(11,1),(9,base+300),(11,0)]:
+              console_probe+=b'\xb8'+struct.pack('<I',number)+b'\xbb'+struct.pack('<I',arg)+b'\xcd\x80\x83\xf8\xff\x75'
+              branches.append(len(console_probe));console_probe+=b'\x00'
+          console_probe+=b'\xb8'+struct.pack('<I',2)+b'\xbb'+struct.pack('<I',0x41555233)+b'\xcd\x80'
+          console_probe+=b'\xb8'+struct.pack('<I',0)+b'\x31\xdb\xcd\x80\xeb\xfe'
+          failure=len(console_probe)
+          console_probe+=b'\xb8'+struct.pack('<I',0)+b'\xbb'+struct.pack('<I',1)+b'\xcd\x80\xeb\xfe'
+          for branch in branches: console_probe[branch]=failure-(branch+1)
+          cph=struct.pack('<IIIIIIII',1,0x100,base,0,len(console_probe),512,7,1)
+          open('build/CONSOLE.ELF','wb').write(eh+cph+bytes(256-len(eh)-len(cph))+console_probe)
+          # Acquire a free console, then crash: kernel recovery must get keyboard back.
+          ownerfault=b'\xb8'+struct.pack('<I',11)+b'\xbb'+struct.pack('<I',1)+b'\xcd\x80'+b'\xa1'+struct.pack('<I',0x50000000)+b'\xeb\xfe'
+          oph=struct.pack('<IIIIIIII',1,0x100,base,0,len(ownerfault),len(ownerfault),5,1)
+          open('build/OWNFAULT.ELF','wb').write(eh+oph+bytes(256-len(eh)-len(oph))+ownerfault)
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
@@ -127,6 +143,8 @@ jobs:
           mcopy -i build/fat.img build/HELLO.ELF ::BIN/HELLO.ELF
           mcopy -i build/fat.img build/BADHDR.ELF ::BIN/BADHDR.ELF
           mcopy -i build/fat.img build/BADENTRY.ELF ::BIN/BADENTRY.ELF
+          mcopy -i build/fat.img build/CONSOLE.ELF ::BIN/CONSOLE.ELF
+          mcopy -i build/fat.img build/OWNFAULT.ELF ::BIN/OWNFAULT.ELF
           mcopy -i build/fat.img build/FAULT.ELF ::BIN/FAULT.ELF
           mcopy -i build/fat.img build/BADPTR.ELF ::BIN/BADPTR.ELF
           mcopy -i build/fat.img build/FILEIO.ELF ::BIN/FILEIO.ELF
@@ -233,10 +251,36 @@ jobs:
           test "$after_recovery" -gt "$before_recovery"
           echo "AURORA_ELF_REJECTION_RECOVERY_OK"
 
+          before_denied="$(grep -c AURORA_CONSOLE_ACCESS_DENIED_OK build/qemu-serial.log || true)"
+          before_probe="$(grep -c AURORA_RING3_OK build/qemu-serial.log || true)"
+          before_console_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"
+          for key in e x e c spc slash b i n slash c o n s o l e dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_console_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_console_wait" -gt "$before_console_wait" ] && break; sleep 0.2; done
+          test "$after_console_wait" -gt "$before_console_wait"
+          test "$(grep -c AURORA_CONSOLE_ACCESS_DENIED_OK build/qemu-serial.log)" -ge "$((before_denied+3))"
+          test "$(grep -c AURORA_RING3_OK build/qemu-serial.log)" -gt "$before_probe"
+          # A nested shell must fail cleanly rather than spin while its parent waits.
+          before_nested_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"
+          for key in e x e c spc slash b i n slash s h e l l dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_nested_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_nested_wait" -gt "$before_nested_wait" ] && break; sleep 0.2; done
+          test "$after_nested_wait" -gt "$before_nested_wait"
+          echo "AURORA_CONSOLE_OWNERSHIP_OK"
+
           before_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
           for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
           for i in $(seq 1 50); do after_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_boot_shell_exit" -gt "$before_boot_shell_exit" ] && break; sleep 0.2; done
           test "$after_boot_shell_exit" -gt "$before_boot_shell_exit"
+          # An owner crash must automatically return input to the kernel console.
+          before_release="$(grep -c AURORA_CONSOLE_OWNER_RELEASED_OK build/qemu-serial.log || true)"
+          for key in e x e c spc slash b i n slash o w n f a u l t dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_release="$(grep -c AURORA_CONSOLE_OWNER_RELEASED_OK build/qemu-serial.log || true)"; [ "$after_release" -gt "$before_release" ] && break; sleep 0.2; done
+          test "$after_release" -gt "$before_release"
+          before_recovery_help="$(grep -c AURORA_CMD_HELP_OK build/qemu-serial.log || true)"
+          for key in h e l p ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_recovery_help="$(grep -c AURORA_CMD_HELP_OK build/qemu-serial.log || true)"; [ "$after_recovery_help" -gt "$before_recovery_help" ] && break; sleep 0.2; done
+          test "$after_recovery_help" -gt "$before_recovery_help"
+          ! grep -q AURORA_KERNEL_PANIC build/qemu-serial.log
+          echo "AURORA_CONSOLE_CRASH_RECOVERY_OK"
           serial_write_count="$(grep -c "AURORA_SYSCALL_WRITE_OK" build/qemu-serial.log 2>/dev/null || true)"
 
           # Load one ELF through the interactive shell, not twice at the same VA.

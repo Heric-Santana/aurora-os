@@ -17,7 +17,9 @@ static volatile int passed;
 typedef struct{uint8_t used;uint32_t owner,size,pos;uint8_t data[USER_FILE_BUFFER];} user_fd_t;
 static user_fd_t user_fds[USER_FD_MAX];
 static uint8_t user_write_buffer[USER_FILE_BUFFER];
+static uint32_t console_owner;
 void usermode_close_process_files(uint32_t pid){
+ if(console_owner==pid){console_owner=0;keyboard_set_user_console(0);serial_write("AURORA_CONSOLE_OWNER_RELEASED_OK\n");}
  for(uint32_t i=0;i<USER_FD_MAX;i++)if(user_fds[i].used&&user_fds[i].owner==pid){
   user_fds[i].used=0;user_fds[i].owner=0;user_fds[i].size=0;user_fds[i].pos=0;
  }
@@ -58,9 +60,14 @@ uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,ui
  if(number==6u){char path[64];if(arg3>USER_FILE_BUFFER||!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;if(arg3&&!copy_from_user(user_write_buffer,arg2,arg3))return 0xFFFFFFFFu;if(!fat_write_bytes(path,user_write_buffer,arg3))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_FILE_WRITE_OK\n");return arg3;}
  if(number==7u){char path[64];uint32_t size=0;if(arg3>USER_FILE_BUFFER||!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;if(!fat_list_dir_text(path,(char*)user_write_buffer,sizeof(user_write_buffer),&size))return 0xFFFFFFFFu;if(size>arg3)size=arg3;if(size&&!copy_to_user(arg2,user_write_buffer,size))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_READDIR_OK\n");return size;}
  if(number==8u){char path[64],args[256];if(!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;args[0]=0;if(arg2&&!copy_user_path(args,arg2,sizeof(args)))return 0xFFFFFFFFu;int pid=elf_load_process_args(path,arg2?args:0);if(!pid)return 0xFFFFFFFFu;if(!scheduler_adopt_user_child((uint32_t)pid)){scheduler_terminate((uint32_t)pid);return 0xFFFFFFFFu;}serial_write("AURORA_SYSCALL_SPAWN_OK\n");return (uint32_t)pid;}
- if(number==9u){char ch;if(!keyboard_read_char(&ch))return 0;if(!copy_to_user(arg,&ch,1u))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_CONSOLE_READ_OK\n");return 1;}
+ if(number==9u){if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}if(!user_range_ok(arg,1u,1))return 0xFFFFFFFFu;char ch;if(!keyboard_read_char(&ch))return 0;if(!copy_to_user(arg,&ch,1u))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_CONSOLE_READ_OK\n");return 1;}
  if(number==10u){int status=0;if(arg2&&!user_range_ok(arg2,sizeof(status),1))return 0xFFFFFFFFu;int result=scheduler_wait_status(arg,&status);if(result<=0)return (uint32_t)result;if(arg2&&!copy_to_user(arg2,&status,sizeof(status)))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_WAIT_OK\n");return 1;}
- if(number==11u){keyboard_set_user_console(arg?1:0);serial_write("AURORA_SYSCALL_CONSOLE_MODE_OK\n");return 0;}
+ if(number==11u){
+  uint32_t pid=scheduler_current_pid();
+  if((arg&&console_owner&&console_owner!=pid)||(!arg&&console_owner!=pid)){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
+  console_owner=arg?pid:0;keyboard_set_user_console(arg?1:0);
+  serial_write("AURORA_SYSCALL_CONSOLE_MODE_OK\n");return 0;
+ }
  if(number==12u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_cd(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_CHDIR_OK\n");return 0;}
  if(number==13u){uint32_t cap=arg2;if(!cap||cap>256u||!fat_getcwd_text((char*)user_write_buffer,cap))return 0xFFFFFFFFu;uint32_t n=0;while(n+1u<cap&&user_write_buffer[n])n++;n++;if(!copy_to_user(arg,user_write_buffer,n))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_GETCWD_OK\n");return n;}
  if(number==14u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_touch(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_TOUCH_OK\n");return 0;}
