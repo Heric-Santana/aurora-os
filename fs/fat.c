@@ -65,3 +65,13 @@ int fat_list_dir_text(const char*path,char*buffer,uint32_t capacity,uint32_t*siz
  }
  buffer[pos]=0;if(size)*size=pos;return 1;
 }
+
+int fat_getcwd_text(char*buffer,uint32_t capacity){
+ if(!buffer||capacity<2||(!ready&&!fat_init()))return 0;
+ uint32_t p=0;buffer[p++]='/';
+ for(uint8_t d=0;d<cwd_depth;d++){
+  for(uint32_t i=0;cwd_names[d][i];i++){if(p+1>=capacity)return 0;buffer[p++]=cwd_names[d][i];}
+  if(d+1<cwd_depth){if(p+1>=capacity)return 0;buffer[p++]='/';}
+ }
+ buffer[p]=0;return 1;
+}
