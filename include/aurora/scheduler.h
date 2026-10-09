@@ -15,6 +15,7 @@ int scheduler_block(uint32_t pid);
 int scheduler_wake(uint32_t pid);
 int scheduler_terminate(uint32_t pid);
 int scheduler_terminate_status(uint32_t pid,int status);
+int scheduler_adopt_user_child(uint32_t pid);
 int scheduler_wait_status(uint32_t pid,int *status);
 void scheduler_reap_terminated(void);
 task_state_t scheduler_task_state(uint32_t pid);
