@@ -18,6 +18,12 @@ static void update_cursor(void){
     outb(0x3D4,0x0E);outb(0x3D5,(uint8_t)(position>>8));
     cursor_position=position;
 }
+int terminal_move(int32_t delta){
+    if(delta<-1999||delta>1999)return 0;
+    int32_t position=(int32_t)(row*80u+col)+delta;
+    if(position<0||position>=2000)return 0;
+    row=(size_t)position/80u;col=(size_t)position%80u;update_cursor();return 1;
+}
 
 static void next_row(void){
     if(++row<25)return;

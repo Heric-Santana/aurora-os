@@ -2,7 +2,8 @@
 #include <hexline.h>
 #include <pager.h>
 #include <history.h>
-static char line[128];
+#include <lineedit.h>
+static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
 static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
@@ -78,20 +79,37 @@ static void run(char*cmd){
  if(same(cmd,"exec")||starts(cmd,"exec ")||same(cmd,"run")||starts(cmd,"run ")){int background=cmd[0]=='r';char*p=cmd+(background?3:4);while(*p==' ')p++;if(!*p){aurora_puts(background?"usage: run <program> [args]\n":"usage: exec <program> [args]\n");return;}char*a=p;while(*a&&*a!=' ')a++;if(*a){*a++=0;while(*a==' ')a++;}else a=0;int pid=aurora_spawn(p,a);if(pid<0){aurora_puts("start failed\n");return;}if(background){aurora_puts("Started PID ");print_number((uint32_t)pid);aurora_puts("\n");return;}int status=0,result=aurora_wait_until_exit(pid,&status);if(result<0)aurora_puts("exec: wait failed\n");else if(status!=0)aurora_puts("exec: program failed\n");return;}
  if(cmd[0])aurora_puts("unknown command; type help\n");
 }
+static int editor_move(uint32_t target){
+ if(target>editor.length||aurora_console_move((int32_t)target-(int32_t)editor.cursor)<0)return 0;
+ editor.cursor=target;return 1;
+}
+static void editor_suffix(uint32_t start,int deleted){
+ aurora_console_write(editor.text+start,editor.length-start);
+ if(deleted)aurora_puts(" ");
+ aurora_console_move((int32_t)editor.cursor-(int32_t)editor.length-deleted);
+}
 int main(void){
  if(aurora_console_mode(1)<0){aurora_puts("shell: console busy\n");return 1;}aurora_puts("\nAurora Ring3 Shell ready. Type help.\naurora$ ");
- uint32_t n=0;
  while(running){
   char ch;if(aurora_console_read(&ch)<=0){aurora_yield();continue;}
   if(ch=='\n'){
-   aurora_puts("\n");line[n]=0;history_push(&history,line);run(line);n=0;line[0]=0;if(running)aurora_puts("aurora$ ");
+   editor_move(editor.length);aurora_puts("\n");history_push(&history,editor.text);run(editor.text);
+   editor=(aurora_editor_t){0};if(running)aurora_puts("aurora$ ");
   }else if(ch==AURORA_KEY_UP||ch==AURORA_KEY_DOWN){
-   line[n]=0;const char*selected=history_move(&history,ch==AURORA_KEY_UP,line);
-   if(selected){while(n){aurora_puts("\b \b");n--;}history_copy(line,selected);n=aurora_strlen(line);aurora_puts(line);}
-  }else if(ch=='\b'){
-   if(n){history.browse=0;n--;line[n]=0;aurora_puts("\b \b");}
-  }else if(ch>=' '&&n+1<sizeof(line)){
-   history.browse=0;line[n++]=ch;line[n]=0;char s[2]={ch,0};aurora_puts(s);
+   const char*selected=history_move(&history,ch==AURORA_KEY_UP,editor.text);
+   if(selected&&editor_move(editor.length)){
+    while(editor.length){aurora_puts("\b \b");editor.length--;}
+    history_copy(editor.text,selected);editor.length=editor.cursor=aurora_strlen(editor.text);aurora_puts(editor.text);
+   }
+  }else if(ch==AURORA_KEY_LEFT){if(editor.cursor)editor_move(editor.cursor-1u);
+  }else if(ch==AURORA_KEY_RIGHT){if(editor.cursor<editor.length)editor_move(editor.cursor+1u);
+  }else if(ch==AURORA_KEY_HOME){editor_move(0);
+  }else if(ch==AURORA_KEY_END){editor_move(editor.length);
+  }else if(ch==AURORA_KEY_DELETE||ch=='\b'){
+   if(ch=='\b'&&(!editor.cursor||!editor_move(editor.cursor-1u)))continue;
+   if(line_delete(&editor)){history.browse=0;editor_suffix(editor.cursor,1);}
+  }else if(ch>=' '&&ch<=126){
+   if(line_insert(&editor,ch)){history.browse=0;editor_suffix(editor.cursor-1u,0);}
   }
  }
  aurora_console_mode(0);aurora_puts("Leaving Ring3 shell.\n");return 0;

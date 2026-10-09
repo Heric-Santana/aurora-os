@@ -5,7 +5,9 @@ void terminal_init(void);
 void terminal_clear(void);
 void terminal_putc(char c);
 void terminal_backspace(void);
+int terminal_move(int32_t delta);
 void terminal_write(const char *s);
 void terminal_write_hex(uint32_t value);
 void terminal_write_dec(uint32_t value);
 #endif
+

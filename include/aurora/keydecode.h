@@ -3,6 +3,11 @@
 #include <stdint.h>
 #define AURORA_KEY_UP 0x11
 #define AURORA_KEY_DOWN 0x12
+#define AURORA_KEY_LEFT 0x13
+#define AURORA_KEY_RIGHT 0x14
+#define AURORA_KEY_HOME 0x15
+#define AURORA_KEY_END 0x16
+#define AURORA_KEY_DELETE 0x17
 typedef struct{uint8_t extended,pause_left,left_shift,right_shift,caps,caps_down;} keyboard_decoder_t;
 static const char keymap[128]={
  [0x02]='1',[0x03]='2',[0x04]='3',[0x05]='4',[0x06]='5',[0x07]='6',[0x08]='7',[0x09]='8',[0x0A]='9',[0x0B]='0',
@@ -23,6 +28,11 @@ static inline char keyboard_decode(keyboard_decoder_t*d,uint8_t scan){
   if(scan&0x80)return 0;
   if(scan==0x48)return AURORA_KEY_UP;
   if(scan==0x50)return AURORA_KEY_DOWN;
+  if(scan==0x4B)return AURORA_KEY_LEFT;
+  if(scan==0x4D)return AURORA_KEY_RIGHT;
+  if(scan==0x47)return AURORA_KEY_HOME;
+  if(scan==0x4F)return AURORA_KEY_END;
+  if(scan==0x53)return AURORA_KEY_DELETE;
   if(scan==0x1C)return '\n';
   if(scan==0x35)return '/';
   return 0;

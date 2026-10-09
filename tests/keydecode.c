@@ -21,5 +21,8 @@ int main(void){
  const char expected[]="@_+{}:\"~|<>";
  for(uint32_t i=0;i<sizeof(punctuation);i++)if(keyboard_decode(&d,punctuation[i])!=expected[i])return 15;
  if(keyboard_decode(&d,0x1C)!='\n'||keyboard_decode(&d,0x0E)!='\b')return 16;
+ uint8_t arrows[]={0x4B,0x4D,0x47,0x4F,0x53};
+ char codes[]={AURORA_KEY_LEFT,AURORA_KEY_RIGHT,AURORA_KEY_HOME,AURORA_KEY_END,AURORA_KEY_DELETE};
+ for(uint32_t i=0;i<5;i++){keyboard_decode(&d,0xE0);if(keyboard_decode(&d,arrows[i])!=codes[i])return 17;keyboard_decode(&d,0xE0);if(keyboard_decode(&d,arrows[i]|0x80))return 18;}
  return 0;
 }

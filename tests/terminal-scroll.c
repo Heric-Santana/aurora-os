@@ -35,5 +35,8 @@ int main(void){
  terminal_clear();terminal_write_hex(0x1234);terminal_write_dec(0);terminal_write_dec(25);
  if(hardware_cursor()!=13u)return 16;
  terminal_clear();if(hardware_cursor())return 17;
+ if(!terminal_move(79)||hardware_cursor()!=79u||!terminal_move(1)||hardware_cursor()!=80u)return 18;
+ if(!terminal_move(-80)||hardware_cursor()||terminal_move(-1)||terminal_move((int32_t)0x80000000u))return 19;
+ if(!terminal_move(1999)||hardware_cursor()!=1999u||terminal_move(1)||hardware_cursor()!=1999u)return 20;
  return 0;
 }
