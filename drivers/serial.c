@@ -28,3 +28,9 @@ void serial_write(const char *str) {
         serial_write_char(*str++);
     }
 }
+
+void serial_write_hex(unsigned int value) {
+    static const char digits[]="0123456789ABCDEF";
+    serial_write("0x");
+    for (int shift=28; shift>=0; shift-=4) serial_write_char(digits[(value >> shift) & 0xFu]);
+}
