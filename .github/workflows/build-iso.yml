@@ -41,6 +41,11 @@ jobs:
           gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/user-permissions.c kernel/paging.c -o build/user-permissions-test
           build/user-permissions-test
 
+      - name: Test ELF metadata validation
+        run: |
+          gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/elf-validation.c -o build/elf-validation-test
+          build/elf-validation-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -68,16 +73,16 @@ jobs:
           ident=b'\x7fELF'+bytes([1,1,1])+bytes(9)
           eh=struct.pack('<16sHHIIIIIHHHHHH',ident,2,3,1,base,52,0,0,52,32,1,0,0,0)
           payload=code+msg
-          ph=struct.pack('<IIIIIIII',1,0x100,base,0,len(payload),len(payload),5,0x1000)
+          ph=struct.pack('<IIIIIIII',1,0x100,base,0,len(payload),len(payload),5,1)
           open('build/HELLO.ELF','wb').write(eh+ph+bytes(0x100-len(eh)-len(ph))+payload)
           # FAULT.ELF deliberately reads an unmapped user page (0x50000000).
           fault=bytes([0xA1])+struct.pack('<I',0x50000000)+bytes([0xEB,0xFE])
-          fph=struct.pack('<IIIIIIII',1,0x100,base,0,len(fault),len(fault),5,0x1000)
+          fph=struct.pack('<IIIIIIII',1,0x100,base,0,len(fault),len(fault),5,1)
           open('build/FAULT.ELF','wb').write(eh+fph+bytes(0x100-len(eh)-len(fph))+fault)
           # BADPTR.ELF asks write() to read an unmapped user pointer. The kernel
           # must reject it without taking a supervisor page fault.
           bad=bytes([0xB8,1,0,0,0,0xBB])+struct.pack('<I',0x50000000)+bytes([0xCD,0x80,0xB8,0,0,0,0,0x31,0xDB,0xCD,0x80,0xEB,0xFE])
-          bph=struct.pack('<IIIIIIII',1,0x100,base,0,len(bad),len(bad),5,0x1000)
+          bph=struct.pack('<IIIIIIII',1,0x100,base,0,len(bad),len(bad),5,1)
           open('build/BADPTR.ELF','wb').write(eh+bph+bytes(0x100-len(eh)-len(bph))+bad)
           # FILEIO.ELF: open("/HELLO.TXT"), read into its user buffer, write it,
           # close the descriptor, then exit. Syscall ABI: eax=no, ebx=a1,
@@ -94,7 +99,7 @@ jobs:
           fio+=b'/HELLO.TXT\x00'
           if len(fio)<96: fio+=bytes(96-len(fio))
           fio+=bytes(128)
-          fioph=struct.pack('<IIIIIIII',1,0x100,file_base,0,len(fio),len(fio),7,0x1000)
+          fioph=struct.pack('<IIIIIIII',1,0x100,file_base,0,len(fio),len(fio),7,1)
           open('build/FILEIO.ELF','wb').write(eh+fioph+bytes(0x100-len(eh)-len(fioph))+fio)
           # WRITEIO.ELF: exercise Ring 3 syscall 6 (path, bytes, length).
           write_path=b'/USER.TXT'+bytes([0])
@@ -106,8 +111,13 @@ jobs:
           write_code+=bytes([0xCD,0x80,0xB8,0,0,0,0,0x31,0xDB,0xCD,0x80,0xEB,0xFE])
           assert len(write_code)==33
           write_payload=write_code+write_path+write_data
-          write_ph=struct.pack('<IIIIIIII',1,0x100,base,0,len(write_payload),len(write_payload),7,0x1000)
+          write_ph=struct.pack('<IIIIIIII',1,0x100,base,0,len(write_payload),len(write_payload),7,1)
           open('build/WRITEIO.ELF','wb').write(eh+write_ph+bytes(0x100-len(eh)-len(write_ph))+write_payload)
+          # Invalid metadata must be rejected before address-space allocation.
+          overflow=bytearray(eh);struct.pack_into('<I',overflow,28,0xfffffff0)
+          open('build/BADHDR.ELF','wb').write(overflow+ph+bytes(256-len(eh)-len(ph))+payload)
+          badentry=bytearray(eh);struct.pack_into('<I',badentry,24,0x50000000)
+          open('build/BADENTRY.ELF','wb').write(badentry+ph+bytes(256-len(eh)-len(ph))+payload)
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
@@ -115,6 +125,8 @@ jobs:
           mcopy -i build/fat.img build/NOTE.TXT ::DOCS/NOTE.TXT
           mcopy -i build/fat.img build/HELLO.ELF ::HELLO.ELF
           mcopy -i build/fat.img build/HELLO.ELF ::BIN/HELLO.ELF
+          mcopy -i build/fat.img build/BADHDR.ELF ::BIN/BADHDR.ELF
+          mcopy -i build/fat.img build/BADENTRY.ELF ::BIN/BADENTRY.ELF
           mcopy -i build/fat.img build/FAULT.ELF ::BIN/FAULT.ELF
           mcopy -i build/fat.img build/BADPTR.ELF ::BIN/BADPTR.ELF
           mcopy -i build/fat.img build/FILEIO.ELF ::BIN/FILEIO.ELF
@@ -198,6 +210,28 @@ jobs:
           test "$after_pwd" -gt "$before_pwd"
           ! grep -q AURORA_KERNEL_PANIC build/qemu-serial.log
           echo "AURORA_RING3_EXEC_WAIT_RECOVERY_OK"
+
+          # Reject corrupt ELF metadata repeatedly and remain interactive.
+          for keys in "e x e c spc slash b i n slash b a d h d r dot e l f" "e x e c spc slash b i n slash b a d e n t r y dot e l f"; do
+            before_invalid="$(grep -c AURORA_ELF_INVALID build/qemu-serial.log || true)"
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+            for i in $(seq 1 50); do after_invalid="$(grep -c AURORA_ELF_INVALID build/qemu-serial.log || true)"; [ "$after_invalid" -gt "$before_invalid" ] && break; sleep 0.2; done
+            test "$after_invalid" -gt "$before_invalid"
+          done
+          # Too many argv entries fails after mapping; allocated pages must be freed.
+          before_cleanup="$(grep -c AURORA_ELF_LOAD_CLEANUP_OK build/qemu-serial.log || true)"
+          for key in e x e c spc slash b i n slash h e l l o c dot e l f; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 32); do for key in spc a; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done; done
+          printf "sendkey ret\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+          for i in $(seq 1 50); do after_cleanup="$(grep -c AURORA_ELF_LOAD_CLEANUP_OK build/qemu-serial.log || true)"; [ "$after_cleanup" -gt "$before_cleanup" ] && break; sleep 0.2; done
+          test "$after_cleanup" -gt "$before_cleanup"
+          grep -q AURORA_ELF_ARGS_FAIL build/qemu-serial.log
+          ! grep -q AURORA_KERNEL_PANIC build/qemu-serial.log
+          before_recovery="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"
+          for key in e x e c spc slash b i n slash h e l l o c dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_recovery="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_recovery" -gt "$before_recovery" ] && break; sleep 0.2; done
+          test "$after_recovery" -gt "$before_recovery"
+          echo "AURORA_ELF_REJECTION_RECOVERY_OK"
 
           before_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
           for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
