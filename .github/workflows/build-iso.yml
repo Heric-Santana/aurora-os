@@ -101,6 +101,11 @@ jobs:
           gcc -O2 -Wall -Wextra -Iinclude tests/keydecode.c -o build/keydecode-test
           build/keydecode-test
 
+      - name: Test ATA transfer and cache flush ordering
+        run: |
+          gcc -O2 -Wall -Wextra -Iinclude tests/ata-order.c -o build/ata-order-test
+          build/ata-order-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
