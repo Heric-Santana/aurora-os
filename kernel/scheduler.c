@@ -11,6 +11,7 @@ static task_t tasks[MAX_TASKS];
 static uint8_t stacks[MAX_TASKS-1][STACK_SIZE] __attribute__((aligned(16)));
 static uint32_t current,next_pid,switches;
 static uint32_t pending_free[MAX_TASKS];
+static uint32_t parent_pid[MAX_TASKS];
 typedef struct{uint32_t pid;int status;uint8_t valid;} exit_record_t;
 static exit_record_t exits[MAX_TASKS];
 static volatile uint32_t worker_a,worker_b;
@@ -43,13 +44,13 @@ uint32_t scheduler_create_user_task_space(uint32_t entry,uint32_t user_esp,uint3
  if(!entry||!user_esp||!address_space)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
   tasks[i].esp=make_user_stack(i,entry,user_esp);tasks[i].pid=next_pid++;
-  tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=address_space;tasks[i].user=1;tasks[i].state=TASK_READY;
+  tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=address_space;tasks[i].user=1;parent_pid[i]=tasks[current].pid;tasks[i].state=TASK_READY;
   serial_write("AURORA_USER_PROCESS_READY\n");return tasks[i].pid;
  }
  return 0;
 }
 void scheduler_init(void){
- for(uint32_t i=0;i<MAX_TASKS;i++){pending_free[i]=0;tasks[i].esp=0;tasks[i].pid=0;tasks[i].kstack_top=0;tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_UNUSED;}
+ for(uint32_t i=0;i<MAX_TASKS;i++){pending_free[i]=0;parent_pid[i]=0;tasks[i].esp=0;tasks[i].pid=0;tasks[i].kstack_top=0;tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_UNUSED;}
  for(uint32_t i=0;i<MAX_TASKS;i++){exits[i].pid=0;exits[i].status=0;exits[i].valid=0;}current=0;next_pid=2;switches=worker_a=worker_b=0;tasks[0].pid=1;tasks[0].state=TASK_RUNNING;
  scheduler_create_kernel_task(task_a);scheduler_create_kernel_task(task_b);
  serial_write("AURORA_SCHED_READY\n");
@@ -74,7 +75,7 @@ int scheduler_block(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state
 int scheduler_wake(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state!=TASK_BLOCKED)return 0;tasks[s].state=TASK_READY;return 1;}
 int scheduler_terminate_status(uint32_t pid,int status){int s=slot_for_pid(pid);if(s<0||pid==1)return 0;if(tasks[s].user)usermode_close_process_files(pid);exits[s].pid=pid;exits[s].status=status;exits[s].valid=1;tasks[s].state=TASK_TERMINATED;if(tasks[s].user&&tasks[s].address_space!=paging_directory_address())pending_free[s]=tasks[s].address_space;return 1;}
 int scheduler_terminate(uint32_t pid){return scheduler_terminate_status(pid,0);}
-int scheduler_wait_status(uint32_t pid,int*status){for(uint32_t i=1;i<MAX_TASKS;i++)if(exits[i].valid&&exits[i].pid==pid){if(status)*status=exits[i].status;exits[i].valid=0;return 1;}return 0;}
+int scheduler_wait_status(uint32_t pid,int*status){uint32_t caller=tasks[current].pid;for(uint32_t i=1;i<MAX_TASKS;i++)if(exits[i].valid&&exits[i].pid==pid&&parent_pid[i]==caller){if(status)*status=exits[i].status;exits[i].valid=0;parent_pid[i]=0;return 1;}return 0;}
 void scheduler_reap_terminated(void){for(uint32_t i=1;i<MAX_TASKS;i++)if(pending_free[i]&&i!=current){uint32_t space=pending_free[i];pending_free[i]=0;paging_destroy_address_space(space);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_UNUSED;serial_write("AURORA_PROCESS_REAP_OK\n");}}
 int scheduler_self_test(void){
  uint32_t s=switches;
