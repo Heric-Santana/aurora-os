@@ -34,6 +34,14 @@ int main(void){
  if(fat_write_bytes("/SRC.BIN",output,3)||fat_rm("/SRC.BIN")||fat_copy_file("/EMPTY.BIN","/SRC.BIN"))return 26;
  fat_file_close(&a);if(fat_rm("/SRC.BIN"))return 27;
  fat_file_close(&b);if(fat_file_read(&b,0,output,1,&count))return 28;
+ fat_file_ref_t refs[FAT_OPEN_MAX],extra;
+ for(uint32_t i=0;i<FAT_OPEN_MAX;i++)if(!fat_file_open("/SRC.BIN",&refs[i]))return 30;
+ if(fat_file_open("/SRC.BIN",&extra))return 31;
+ for(uint32_t i=0;i<FAT_OPEN_MAX-1u;i++)fat_file_close(&refs[i]);
+ if(fat_rm("/SRC.BIN"))return 32;
+ fat_file_close(&refs[FAT_OPEN_MAX-1u]);
+ if(!fat_file_open("/SRC.BIN",&extra))return 33;
+ fat_file_close(&extra);
  if(!fat_copy_file("/SRC.BIN","/DST.BIN")||!copied(32)||rd16(disk[1]+10))return 1;
  if(fat_copy_file("/SRC.BIN","/./SRC.BIN")||!copied(32))return 2;
  uint32_t before=used();fail_write=6;

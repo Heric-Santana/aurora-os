@@ -54,9 +54,9 @@ static int create_at(uint16_t d,const char*n,uint8_t attr,uint16_t cl,uint32_t s
 int fat_touch(const char*path){uint16_t d;const char*n;if(!ready&&!fat_init())return 0;if(!resolve_dir(path,&d,&n)||!create_at(d,n,0x20,0,0))return 0;serial_write("AURORA_CMD_TOUCH_OK\n");return 1;}
 int fat_mkdir(const char*path){uint16_t d;const char*n;uint8_t s[512];if(!ready&&!fat_init())return 0;if(!resolve_dir(path,&d,&n)||!*n||scan(d,n,0,0,0)==1)return 0;uint16_t cl=alloc_cluster();if(!cl||!create_at(d,n,0x10,cl,0)){if(cl)free_chain(cl);return 0;}for(int i=0;i<512;i++)s[i]=0;entry(s,".",0x10,cl,0);entry(s+32,"..",0x10,d,0);if(!ata_write_sector(clba(cl),s))return 0;serial_write("AURORA_CMD_MKDIR_OK\n");return 1;}
 /* Open readers pin directory entries until close, preventing chain replacement. */
-static fat_file_ref_t read_locks[4];
+static fat_file_ref_t read_locks[FAT_OPEN_MAX];
 static int fat_entry_locked(uint32_t lba,uint16_t offset){
- for(uint32_t i=0;i<4;i++)if(read_locks[i].active&&read_locks[i].lba==lba&&read_locks[i].offset==offset)return 1;
+ for(uint32_t i=0;i<FAT_OPEN_MAX;i++)if(read_locks[i].active&&read_locks[i].lba==lba&&read_locks[i].offset==offset)return 1;
  return 0;
 }
 int fat_file_open(const char*path,fat_file_ref_t*ref){
@@ -64,18 +64,18 @@ int fat_file_open(const char*path,fat_file_ref_t*ref){
  if(!ref||!path||(!ready&&!fat_init())||!resolve_dir(path,&dir,&name)||!*name||scan(dir,name,e,&lba,&offset)!=1||(e[11]&16))return 0;
  uint32_t size=rd32(e+28),bytes=(uint32_t)spc*512u;
  if(!bytes||(size&&(size-1u)/bytes+1u>cluster_count))return 0;
- for(uint32_t i=0;i<4;i++)if(!read_locks[i].active){
+ for(uint32_t i=0;i<FAT_OPEN_MAX;i++)if(!read_locks[i].active){
   fat_file_ref_t r={size,lba,rd16(e+26),(uint16_t)offset,(uint8_t)(i+1u)};
   read_locks[i]=r;*ref=r;return 1;
  }
  return 0;
 }
 void fat_file_close(fat_file_ref_t*ref){
- if(!ref||!ref->active||ref->active>4)return;
+ if(!ref||!ref->active||ref->active>FAT_OPEN_MAX)return;
  read_locks[ref->active-1u].active=0;ref->active=0;
 }
 int fat_file_read(const fat_file_ref_t*ref,uint32_t offset,uint8_t*buffer,uint32_t capacity,uint32_t*count){
- if(!ref||!ref->active||ref->active>4||!read_locks[ref->active-1u].active||!count||(!buffer&&capacity))return 0;
+ if(!ref||!ref->active||ref->active>FAT_OPEN_MAX||!read_locks[ref->active-1u].active||!count||(!buffer&&capacity))return 0;
  *count=0;if(offset>=ref->size||!capacity)return 1;
  uint32_t bytes=(uint32_t)spc*512u,skip=offset/bytes,within=offset%bytes;
  uint32_t left=ref->size-offset;if(left>capacity)left=capacity;

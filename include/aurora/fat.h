@@ -2,6 +2,7 @@
 #define AURORA_FAT_H
 #include <stdint.h>
 #define FAT_PATH_DEPTH 8
+#define FAT_OPEN_MAX 32u
 typedef struct{uint16_t cluster,stack[FAT_PATH_DEPTH];uint8_t depth;char names[FAT_PATH_DEPTH][13];} fat_cwd_t;
 int fat_process_enter(uint32_t pid,fat_cwd_t *saved);
 void fat_process_leave(uint32_t pid,const fat_cwd_t *saved);

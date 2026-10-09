@@ -24,6 +24,7 @@ static inline int32_t aurora_getpid(void){return aurora_syscall3(2,0,0,0);}
 static inline int32_t aurora_puts(const char*s){return aurora_syscall3(1,(uint32_t)s,0,0);}
 /* Console output by byte count, including embedded NUL; max 4096/call. */
 static inline int32_t aurora_console_write(const void*buffer,uint32_t count){return aurora_syscall3(23,(uint32_t)buffer,count,0);}
+/* Each process owns up to four read descriptors, numbered 3 through 6. */
 static inline int32_t aurora_open(const char*path){return aurora_syscall3(3,(uint32_t)path,0,0);}
 /* Reads advance the descriptor; calls may return at most 4096 bytes. */
 static inline int32_t aurora_read(int fd,void*buf,uint32_t count){return aurora_syscall3(4,(uint32_t)fd,count,(uint32_t)buf);}
