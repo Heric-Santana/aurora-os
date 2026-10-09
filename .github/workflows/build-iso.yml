@@ -76,6 +76,11 @@ jobs:
           gcc -O2 -Wall -Wextra -Iinclude tests/terminal-scroll.c -o build/terminal-scroll-test
           build/terminal-scroll-test
 
+      - name: Test pager line accounting
+        run: |
+          gcc -O2 -Wall -Wextra -Iuserland/include tests/pager.c -o build/pager-test
+          build/pager-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -165,6 +170,7 @@ jobs:
           oph=struct.pack('<IIIIIIII',1,0x100,base,0,len(ownerfault),len(ownerfault),5,1)
           open('build/OWNFAULT.ELF','wb').write(eh+oph+bytes(256-len(eh)-len(oph))+ownerfault)
           open('build/BIN.DAT','wb').write(bytes([0,1,255,128,65,0]))
+          open('build/PAGES.TXT','w').write(''.join('Page line %02d\n'%i for i in range(40)))
           open('build/BIG.DAT','wb').write(bytes(i%251 for i in range(5000)))
           open('build/EDGE.DAT','wb').write(bytes(i%241 for i in range(4097)))
           open('build/MAX.DAT','wb').write(bytes(i%239 for i in range(4096)))
@@ -197,6 +203,7 @@ jobs:
           mcopy -i build/fat.img build/COPYCHK.ELF ::BIN/COPYCHK.ELF
           mcopy -i build/fat.img build/READCHK.ELF ::BIN/READCHK.ELF
           mcopy -i build/fat.img build/BIN.DAT ::DOCS/BIN.DAT
+          mcopy -i build/fat.img build/PAGES.TXT ::DOCS/PAGES.TXT
           mcopy -i build/fat.img build/BIG.DAT ::DOCS/BIG.DAT
           mcopy -i build/fat.img build/EDGE.DAT ::DOCS/EDGE.DAT
           mcopy -i build/fat.img build/MAX.DAT ::DOCS/MAX.DAT
@@ -264,6 +271,26 @@ jobs:
             for i in $(seq 1 50); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"
           done
+          # Pager must pause, advance a single line, continue a page, and quit.
+          for mode in continue quit; do
+            closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)
+            opened=$(grep -c AURORA_SYSCALL_OPEN_OK build/qemu-serial.log || true)
+            for key in m o r e spc p a g e s dot t x t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_OPEN_OK build/qemu-serial.log || true); [ "$now" -gt "$opened" ] && break; sleep 0.2; done
+            test "$now" -gt "$opened"
+            sleep 0.5
+            test "$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)" -eq "$closed"
+            if [ "$mode" = continue ]; then
+              printf 'sendkey ret\n' | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+              sleep 0.5
+              test "$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)" -eq "$closed"
+              key=spc
+            else key=q; fi
+            printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true); [ "$now" -gt "$closed" ] && break; sleep 0.2; done
+            test "$now" -gt "$closed"
+          done
+          echo "AURORA_RING3_PAGER_OK"
           echo "AURORA_RING3_FS_SHELL_OK"
 
           # The boot Ring3 shell must wait for its own child, including a crash.

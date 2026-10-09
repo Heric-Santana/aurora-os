@@ -1,5 +1,6 @@
 #include <aurora.h>
 #include <hexline.h>
+#include <pager.h>
 static char line[128];
 static int running=1;
 static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
@@ -7,6 +8,31 @@ static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
 static void cat(const char*p){char b[256];int fd=aurora_open(p);if(fd<0){aurora_puts("cat: file not found\n");return;}for(;;){int n=aurora_read(fd,b,sizeof(b));if(n<0){aurora_puts("cat: read failed\n");break;}if(!n)break;if(aurora_console_write(b,(uint32_t)n)!=n){aurora_puts("cat: output failed\n");break;}}aurora_close(fd);aurora_puts("\n");}
+static int more_key(void){
+ aurora_puts("-- more: Space=page Enter=line Q=quit --");
+ int result;
+ for(;;){char ch;int n=aurora_console_read(&ch);if(n<0){result=-1;break;}if(!n){aurora_yield();continue;}
+  if(ch=='q'||ch=='Q'){result=0;break;}if(ch==' '){result=22;break;}if(ch=='\n'){result=1;break;}
+ }
+ aurora_puts("\r                                       \r");return result;
+}
+static void more(const char*path){
+ int fd=aurora_open(path);aurora_file_info_t info;
+ if(fd<0){aurora_puts("more: cannot open file\n");return;}
+ if(aurora_stat(path,&info)<0){aurora_close(fd);aurora_puts("more: stat failed\n");return;}
+ uint8_t data[256];char out[128];uint32_t used=0,consumed=0;aurora_pager_t page={0,0,22};
+ for(;;){
+  int n=aurora_read(fd,data,sizeof(data));if(n<0){aurora_puts("more: read failed\n");break;}if(!n)break;
+  for(int i=0;i<n;i++){
+   consumed++;char ch=aurora_pager_text(data[i]);if(!ch)continue;
+   out[used++]=ch;int pause=aurora_pager_feed(&page,ch)&&consumed<info.size;
+   if(used==sizeof(out)||pause){if(aurora_console_write(out,used)!=(int)used)goto done;used=0;}
+   if(pause){int rows=more_key();if(rows<=0)goto done;page.rows=0;page.limit=(uint32_t)rows;}
+  }
+ }
+ if(used)aurora_console_write(out,used);
+ done:aurora_close(fd);aurora_puts("\n");
+}
 static void hexdump(const char*path){
  uint8_t data[512];char out[78];uint32_t offset=0;int fd=aurora_open(path);
  if(fd<0){aurora_puts("hexdump: cannot open file\n");return;}
@@ -25,7 +51,7 @@ static void hexdump(const char*path){
 }
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
- if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep exit\n");return;}
+ if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat more hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep exit\n");return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
  if(starts(cmd,"stat ")){const char*p=cmd+5;while(*p==' ')p++;aurora_file_info_t info;if(!*p||aurora_stat(p,&info)<0){aurora_puts("stat: unavailable\n");return;}aurora_puts(info.type==2?"directory":"file");aurora_puts(" size: ");print_number(info.size);aurora_puts(" bytes\n");return;}
@@ -38,6 +64,7 @@ static void run(char*cmd){
  if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
  if(same(cmd,"hexdump")||starts(cmd,"hexdump ")){const char*p=cmd+7;while(*p==' ')p++;if(!*p)aurora_puts("usage: hexdump <file>\n");else hexdump(p);return;}
+ if(same(cmd,"more")||starts(cmd,"more ")){const char*p=cmd+4;while(*p==' ')p++;if(!*p)aurora_puts("usage: more <file>\n");else more(p);return;}
  if(starts(cmd,"cat ")){cat(cmd+4);return;}
  if(starts(cmd,"touch ")){if(aurora_touch(cmd+6)<0)aurora_puts("touch failed\n");return;}
  if(starts(cmd,"mkdir ")){if(aurora_mkdir(cmd+6)<0)aurora_puts("mkdir failed\n");return;}
