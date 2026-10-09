@@ -3,6 +3,7 @@
 #include <pager.h>
 #include <history.h>
 #include <lineedit.h>
+#include <completion.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -54,7 +55,7 @@ static void hexdump(const char*path){
 }
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
- if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat more hexdump touch mkdir write rm rmdir exec run ps kill wait stat cp uptime sleep history clear exit\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
@@ -101,6 +102,9 @@ int main(void){
     while(editor.length){aurora_puts("\b \b");editor.length--;}
     history_copy(editor.text,selected);editor.length=editor.cursor=aurora_strlen(editor.text);aurora_puts(editor.text);
    }
+  }else if(ch=='\t'){
+   uint32_t start=editor.cursor;
+   if(line_complete(&editor)){history.browse=0;editor_suffix(start,0);}
   }else if(ch==AURORA_KEY_LEFT){if(editor.cursor)editor_move(editor.cursor-1u);
   }else if(ch==AURORA_KEY_RIGHT){if(editor.cursor<editor.length)editor_move(editor.cursor+1u);
   }else if(ch==AURORA_KEY_HOME){editor_move(0);

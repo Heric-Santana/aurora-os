@@ -108,6 +108,8 @@ jobs:
 
       - name: Test command line insertion and deletion
         run: |
+          gcc -O2 -Wall -Wextra -Iuserland/include tests/completion.c -o build/completion-test
+          build/completion-test
           gcc -O2 -Wall -Wextra -Iuserland/include tests/lineedit.c -o build/lineedit-test
           build/lineedit-test
 
@@ -333,6 +335,18 @@ jobs:
           for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_FILE_WRITE_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
           test "$now" -gt "$before"
           echo "AURORA_RING3_LINE_EDIT_OK"
+          # Tab completes a unique command; an ambiguous prefix remains unchanged.
+          for keys in "p w tab" "p tab w tab"; do
+            before=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+            test "$now" -gt "$before"
+          done
+          before=$(grep -c AURORA_SYSCALL_OPEN_OK build/qemu-serial.log || true)
+          for key in c a spc n o t e dot t x t home right right tab end ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_OPEN_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+          test "$now" -gt "$before"
+          echo "AURORA_RING3_COMPLETION_OK"
           # Pager must pause, advance a single line, continue a page, and quit.
           for mode in continue quit; do
             closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)
