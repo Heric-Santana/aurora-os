@@ -3,6 +3,7 @@
 #include <aurora/interrupts.h>
 #include <aurora/serial.h>
 #include <aurora/panic.h>
+#include <aurora/terminal.h>
 #include <aurora/scheduler.h>
 struct idt_entry{uint16_t lo,sel;uint8_t zero,attr;uint16_t hi;}__attribute__((packed));
 struct idt_ptr{uint16_t limit;uint32_t base;}__attribute__((packed));
@@ -54,7 +55,7 @@ void interrupts_init(void){
 }
 uint32_t exception_handler(uint32_t v,uint32_t e,uint32_t ip,uint32_t cs,uint32_t f,uint32_t esp){
  if((cs&3u)==3u&&scheduler_current_is_user()){
-  if(v==14){uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));(void)cr2;serial_write("AURORA_USER_PAGE_FAULT_OK\n");}
+  if(v==14){uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_write("AURORA_USER_PAGE_FAULT_OK\n");serial_write("AURORA_USER_PF_ADDR=");serial_write_hex(cr2);serial_write("\n");serial_write("AURORA_USER_PF_EIP=");serial_write_hex(ip);serial_write("\n");}
   else serial_write("AURORA_USER_EXCEPTION_KILLED\n");
   scheduler_terminate(scheduler_current_pid());
   /* scheduler_tick expects ESP at the saved-register frame. The exception
