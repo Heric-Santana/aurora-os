@@ -9,6 +9,17 @@ static inline int32_t aurora_syscall3(uint32_t n,uint32_t a,uint32_t b,uint32_t 
 }
 /* Dedicated scheduling trap uses the IRQ saved-context layout. */
 static inline int32_t aurora_yield(void){int32_t result;__asm__ volatile("int $0x81":"=a"(result)::"memory","cc");return result;}
+typedef struct{uint32_t ticks,frequency;} aurora_clock_t;
+static inline int32_t aurora_clock(aurora_clock_t*clock){return aurora_syscall3(24,(uint32_t)clock,0,0);}
+/* Short cooperative delay, rounded up with an extra tick for the initial phase. */
+static inline int32_t aurora_sleep_ms(uint32_t milliseconds){
+ if(milliseconds>60000u)return -1;
+ if(!milliseconds)return 0;
+ aurora_clock_t start,now;if(aurora_clock(&start)<0||!start.frequency||start.frequency>1000u)return -1;
+ uint32_t duration=(milliseconds*start.frequency+999u)/1000u+1u;
+ do{if(aurora_yield()<0||aurora_clock(&now)<0)return -1;}while((uint32_t)(now.ticks-start.ticks)<duration);
+ return 0;
+}
 static inline int32_t aurora_getpid(void){return aurora_syscall3(2,0,0,0);}
 static inline int32_t aurora_puts(const char*s){return aurora_syscall3(1,(uint32_t)s,0,0);}
 /* Console output by byte count, including embedded NUL; max 4096/call. */

@@ -8,6 +8,7 @@
 #include <aurora/fat.h>
 #include <aurora/elf.h>
 #include <aurora/keyboard.h>
+#include <aurora/pit.h>
 #define USER_CODE_VIRT  0x40000000u
 #define USER_STACK_VIRT 0x40001000u
 #define USER_STACK_TOP  0x40002000u
@@ -94,6 +95,11 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   char source[64],destination[64];
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
+ }
+ if(number==24u){
+  uint32_t clock[2]={pit_ticks(),pit_frequency()};
+  if(!clock[1]||!copy_to_user(arg,clock,sizeof(clock)))return 0xFFFFFFFFu;
+  return 0;
  }
  if(number==23u){
   if(arg2>USER_FILE_BUFFER)return 0xFFFFFFFFu;

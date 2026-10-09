@@ -5,6 +5,10 @@ int main(int argc,char**argv){
  __asm__ volatile("int $0x81":"=a"(a),"+b"(bx),"+c"(cx),"+d"(dx),"+S"(si),"+D"(di)::"memory","cc");
  if(a||bx!=0x12345678u||cx!=0xABCDEF01u||dx!=0x76543210u||si!=0x13579BDFu||di!=0x2468ACE0u)return 23;
  for(uint32_t i=0;i<8;i++)if(aurora_yield()<0)return 24;
+ aurora_clock_t before,after;
+ if(aurora_clock((aurora_clock_t*)0x50000000u)>=0||aurora_clock(&before)<0||!before.frequency||before.frequency>1000u)return 25;
+ if(aurora_sleep_ms(60001)>=0||aurora_sleep_ms(0)<0||aurora_sleep_ms(20)<0||aurora_clock(&after)<0)return 26;
+ if(after.frequency!=before.frequency||(uint32_t)(after.ticks-before.ticks)<(20u*before.frequency+999u)/1000u+1u)return 27;
  static const uint8_t raw[]={65,0,66,10};
  if(aurora_console_write(raw,sizeof(raw))!=(int)sizeof(raw))return 19;
  if(aurora_console_write((void*)0x50000000u,1)>=0||aurora_console_write((void*)0xBFFFFFFFu,2)>=0||aurora_console_write(raw,4097)>=0||aurora_console_write((void*)0,0)!=0)return 20;
