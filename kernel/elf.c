@@ -6,7 +6,8 @@
 #include <aurora/scheduler.h>
 #include <aurora/serial.h>
 
-#define ELF_BUF_SIZE 16384u
+/* Allow growing user applications while keeping a bounded kernel read buffer. */
+#define ELF_BUF_SIZE 65536u
 #define USER_MIN 0x40000000u
 #define USER_MAX 0xB0000000u
 #define USER_STACK 0xBFFFE000u
