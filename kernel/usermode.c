@@ -23,13 +23,22 @@ void usermode_close_process_files(uint32_t pid){
  }
 }
 static int user_address_ok(uint32_t address){return address>=0x40000000u&&address<0xC0000000u;}
+static int user_range_ok(uint32_t address,uint32_t len,int write){
+ if(!len)return 1;
+ if(!user_address_ok(address)||len-1u>0xBFFFFFFFu-address)return 0;
+ uint32_t last=(address+len-1u)&~4095u;
+ for(uint32_t page=address&~4095u;;page+=4096u){
+  if(!paging_user_access(paging_current_address_space(),page,write))return 0;
+  if(page==last)return 1;
+ }
+}
 static int copy_from_user(void*dst,uint32_t src,uint32_t len){
- uint8_t*d=(uint8_t*)dst;if(!d||(len&&src+len-1u<src))return 0;
+ uint8_t*d=(uint8_t*)dst;if(!d||!user_range_ok(src,len,0))return 0;
  for(uint32_t i=0;i<len;i++){uint32_t a=src+i;if(!user_address_ok(a))return 0;uint32_t phys=paging_get_physical_in(paging_current_address_space(),a);if(!phys)return 0;d[i]=*(volatile uint8_t*)phys;}
  return 1;
 }
 static int copy_to_user(uint32_t dst,const void*src,uint32_t len){
- const uint8_t*s=(const uint8_t*)src;if(!s||(len&&dst+len-1u<dst))return 0;
+ const uint8_t*s=(const uint8_t*)src;if(!s||!user_range_ok(dst,len,1))return 0;
  for(uint32_t i=0;i<len;i++){uint32_t a=dst+i;if(!user_address_ok(a))return 0;uint32_t phys=paging_get_physical_in(paging_current_address_space(),a);if(!phys)return 0;*(volatile uint8_t*)phys=s[i];}
  return 1;
 }

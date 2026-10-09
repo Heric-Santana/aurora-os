@@ -9,7 +9,7 @@ static void run(char*cmd){
  if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat touch mkdir write rm rmdir exec exit\n");return;}
  if(same(cmd,"pwd")){char p[128];if(aurora_getcwd(p,sizeof(p))<0)aurora_puts("pwd failed\n");else{aurora_puts(p);aurora_puts("\n");}return;}
  if(starts(cmd,"echo ")){aurora_puts(cmd+5);aurora_puts("\n");return;}
- if(starts(cmd,"ls")){char out[1024];const char*p=cmd[2]==' '?cmd+3:"/";int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
+ if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
  if(starts(cmd,"cat ")){cat(cmd+4);return;}
  if(starts(cmd,"touch ")){if(aurora_touch(cmd+6)<0)aurora_puts("touch failed\n");return;}

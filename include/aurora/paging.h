@@ -11,6 +11,7 @@ void paging_switch_address_space(uint32_t directory);
 uint32_t paging_current_address_space(void);
 int paging_map_page_in(uint32_t directory,uint32_t virt,uint32_t phys,uint32_t flags);
 uint32_t paging_get_physical_in(uint32_t directory,uint32_t virt);
+int paging_user_access(uint32_t directory,uint32_t virt,int write);
 void paging_destroy_address_space(uint32_t directory);
 int paging_map_page(uint32_t virt,uint32_t phys,uint32_t flags);
 int paging_unmap_page(uint32_t virt);

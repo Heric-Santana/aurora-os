@@ -72,3 +72,13 @@ void paging_destroy_address_space(uint32_t directory){
  pmm_free_page(directory);
  serial_write("AURORA_ADDRESS_SPACE_FREED\n");
 }
+
+/* Check both levels: a present mapping alone is not a user-copy permission. */
+int paging_user_access(uint32_t directory,uint32_t virt,int write){
+ if(!directory)return 0;
+ uint32_t required=PAGE_PRESENT|PAGING_USER|(write?PAGING_WRITE:0u);
+ uint32_t*d=(uint32_t*)directory,entry=d[virt>>22];
+ if((entry&required)!=required)return 0;
+ uint32_t*t=(uint32_t*)(entry&0xFFFFF000u);
+ return (t[(virt>>12)&0x3FFu]&required)==required;
+}
