@@ -10,7 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove old Aurora artifacts and preserve the newest ISO
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/cleanup-artifacts.py
+
   build:
+    needs: cleanup
     runs-on: ubuntu-latest
 
     steps:
@@ -751,5 +764,5 @@ jobs:
             build/AuroraOS-0.6-dev-i386.iso
             build/qemu-serial.log
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
