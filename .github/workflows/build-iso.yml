@@ -118,6 +118,8 @@ jobs:
           mcopy -i build/fat.img build/CAT.ELF ::BIN/CAT.ELF
           mcopy -i build/fat.img build/WRITE.ELF ::BIN/WRITE.ELF
           mcopy -i build/fat.img build/ECHO.ELF ::BIN/ECHO.ELF
+          mcopy -i build/fat.img build/LS.ELF ::BIN/LS.ELF
+          mcopy -i build/fat.img build/SPAWN.ELF ::BIN/SPAWN.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -212,6 +214,18 @@ jobs:
           test "$after_echo" -gt "$before_echo"
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_LIBAURORA_APPS_OK"
+          # Ring3 directory and process creation syscalls.
+          before_rd="$(grep -c "AURORA_SYSCALL_READDIR_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x e c spc slash b i n slash l s dot e l f spc slash ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_rd="$(grep -c "AURORA_SYSCALL_READDIR_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_rd" -gt "$before_rd" ] && break; sleep 0.2; done
+          test "$after_rd" -gt "$before_rd"
+          before_spawn="$(grep -c "AURORA_SYSCALL_SPAWN_OK" build/qemu-serial.log 2>/dev/null || true)"
+          for key in e x e c spc slash b i n slash s p a w n dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_spawn="$(grep -c "AURORA_SYSCALL_SPAWN_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_spawn" -gt "$before_spawn" ] && break; sleep 0.2; done
+          test "$after_spawn" -gt "$before_spawn"
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
+          echo "AURORA_RING3_DIR_PROCESS_OK"
+
           # Run a process that deliberately touches an unmapped user page.
           for key in e x e c spc slash b i n slash f a u l t dot e l f ret; do
             printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
