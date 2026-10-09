@@ -41,3 +41,27 @@ int fat_read_file(const char*path,uint8_t*buffer,uint32_t capacity,uint32_t*size
  if(pos!=total)return 0;if(size)*size=total;serial_write("AURORA_FAT_BINARY_READ_OK\n");return 1;
 }
 int fat_read_root_file(const char*n){return fat_cat(n);}
+
+static int append_dir_name(char*buffer,uint32_t capacity,uint32_t*pos,const uint8_t*e){
+ uint32_t p=*pos;
+ for(int i=0;i<8&&e[i]!=' ';i++){if(p+1>=capacity)return 0;buffer[p++]=(char)e[i];}
+ if(e[8]!=' '){if(p+1>=capacity)return 0;buffer[p++]='.';for(int i=8;i<11&&e[i]!=' ';i++){if(p+1>=capacity)return 0;buffer[p++]=(char)e[i];}}
+ if(e[11]&16){if(p+1>=capacity)return 0;buffer[p++]='/';}
+ if(p+1>=capacity)return 0;buffer[p++]='\n';*pos=p;return 1;
+}
+int fat_list_dir_text(const char*path,char*buffer,uint32_t capacity,uint32_t*size){
+ if(size)*size=0;if(!buffer||capacity<2||(!ready&&!fat_init()))return 0;
+ uint16_t dir=0;
+ if(path&&*path&&!(path[0]=='/'&&!path[1])){
+  uint16_t parent;const char*leaf;uint8_t e[32];
+  if(!resolve_dir(path,&parent,&leaf))return 0;
+  if(!*leaf)dir=parent;else if(scan(parent,leaf,e,0,0)!=1||!(e[11]&16))return 0;else dir=rd16(e+26);
+ }
+ uint8_t s[512];uint32_t pos=0,sectors=dir?spc:root_sectors;uint16_t cl=dir;
+ for(;;){
+  uint32_t base=dir?clba(cl):root_lba;
+  for(uint32_t q=0;q<sectors;q++){if(!ata_read_sector(base+q,s))return 0;for(int o=0;o<512;o+=32){uint8_t*e=s+o;if(e[0]==0){buffer[pos]=0;if(size)*size=pos;return 1;}if(e[0]==0xE5||e[11]==0x0F||(e[11]&8))continue;if(!append_dir_name(buffer,capacity,&pos,e))return 0;}}
+  if(!dir)break;cl=next_cluster(cl);if(cl<2||cl>=0xFFF8)break;
+ }
+ buffer[pos]=0;if(size)*size=pos;return 1;
+}
