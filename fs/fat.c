@@ -138,3 +138,28 @@ int fat_process_inherit(uint32_t pid){
 void fat_process_release(uint32_t pid){
  int slot=cwd_slot(pid,0);if(slot>=0)process_cwds[slot].pid=0;
 }
+
+int fat_stat(const char*path,aurora_file_info_t*out){
+ if(!path||!*path||!out||(!ready&&!fat_init()))return 0;
+ if((path[0]=='/'&&!path[1])||(path[0]=='.'&&!path[1])||(path[0]=='.'&&path[1]=='.'&&!path[2])){
+  out->size=0;out->type=2;return 1;
+ }
+ uint16_t parent;const char*leaf;uint8_t e[32];
+ if(!resolve_dir(path,&parent,&leaf))return 0;
+ if(!*leaf){out->size=0;out->type=2;return 1;}
+ if(scan(parent,leaf,e,0,0)!=1)return 0;
+ out->size=rd32(e+28);out->type=(e[11]&16)?2u:1u;return 1;
+}
+int fat_copy_file(const char*source,const char*destination){
+ static uint8_t copy_buffer[4096];
+ if(!source||!*source||!destination||!*destination||(!ready&&!fat_init()))return 0;
+ uint16_t sd,dd;const char*sn,*dn;uint8_t se[32],de[32];uint32_t sl,dl;int so,doff;
+ if(!resolve_dir(source,&sd,&sn)||!*sn||scan(sd,sn,se,&sl,&so)!=1||(se[11]&16))return 0;
+ if(!resolve_dir(destination,&dd,&dn)||!*dn)return 0;
+ int exists=scan(dd,dn,de,&dl,&doff);
+ if(exists<0||(exists==1&&((de[11]&16)||(sl==dl&&so==doff))))return 0;
+ uint32_t size=0;
+ if(!fat_read_file(source,copy_buffer,sizeof(copy_buffer),&size))return 0;
+ if(!fat_write_bytes(destination,copy_buffer,size))return 0;
+ serial_write("AURORA_FAT_COPY_OK\n");return 1;
+}

@@ -85,6 +85,16 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   if(!scheduler_kill_user_child(arg)){serial_write("AURORA_SYSCALL_KILL_DENIED_OK\n");return 0xFFFFFFFFu;}
   serial_write("AURORA_SYSCALL_KILL_OK\n");return 0;
  }
+ if(number==20u){
+  char path[64];aurora_file_info_t info;
+  if(!copy_user_path(path,arg,sizeof(path))||!fat_stat(path,&info)||!copy_to_user(arg2,&info,sizeof(info)))return 0xFFFFFFFFu;
+  serial_write("AURORA_SYSCALL_STAT_OK\n");return 0;
+ }
+ if(number==21u){
+  char source[64],destination[64];
+  if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
+  serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
+ }
  if(number==5u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;f->used=0;f->owner=f->size=f->pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
  return 0xFFFFFFFFu;
 }
@@ -92,7 +102,7 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
    observed by the recovery-console IRQ or another process mid-operation. */
 uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,uint32_t arg3,uint32_t cs){
  if((cs&3u)!=3u||!scheduler_current_is_user())return 0xFFFFFFFFu;
- int filesystem=number==3u||number==6u||number==7u||number==8u||(number>=12u&&number<=17u);
+ int filesystem=number==3u||number==6u||number==7u||number==8u||number==20u||number==21u||(number>=12u&&number<=17u);
  if(!filesystem)return syscall_dispatch_inner(number,arg,arg2,arg3,cs);
  uint32_t pid=scheduler_current_pid();fat_cwd_t saved;
  if(!fat_process_enter(pid,&saved))return 0xFFFFFFFFu;

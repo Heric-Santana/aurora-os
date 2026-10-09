@@ -149,6 +149,9 @@ jobs:
           ownerfault=b'\xb8'+struct.pack('<I',11)+b'\xbb'+struct.pack('<I',1)+b'\xcd\x80'+b'\xa1'+struct.pack('<I',0x50000000)+b'\xeb\xfe'
           oph=struct.pack('<IIIIIIII',1,0x100,base,0,len(ownerfault),len(ownerfault),5,1)
           open('build/OWNFAULT.ELF','wb').write(eh+oph+bytes(256-len(eh)-len(oph))+ownerfault)
+          open('build/BIN.DAT','wb').write(bytes([0,1,255,128,65,0]))
+          open('build/BIG.DAT','wb').write(bytes(5000))
+          open('build/EMPTY.DAT','wb').write(b'')
           PY
           mcopy -i build/fat.img build/HELLO.TXT ::HELLO.TXT
           mmd -i build/fat.img ::DOCS
@@ -174,6 +177,10 @@ jobs:
           mcopy -i build/fat.img build/SPAWN.ELF ::BIN/SPAWN.ELF
           mcopy -i build/fat.img build/CWDCHECK.ELF ::BIN/CWDCHECK.ELF
           mcopy -i build/fat.img build/PROCCHK.ELF ::BIN/PROCCHK.ELF
+          mcopy -i build/fat.img build/COPYCHK.ELF ::BIN/COPYCHK.ELF
+          mcopy -i build/fat.img build/BIN.DAT ::DOCS/BIN.DAT
+          mcopy -i build/fat.img build/BIG.DAT ::DOCS/BIG.DAT
+          mcopy -i build/fat.img build/EMPTY.DAT ::DOCS/EMPTY.DAT
           mcopy -i build/fat.img build/SHELL.ELF ::BIN/SHELL.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
@@ -215,6 +222,10 @@ jobs:
             "AURORA_SYSCALL_PROCESS_LIST_OK|p s" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash p r o c c h k dot e l f" \
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
+            "AURORA_SYSCALL_STAT_OK|s t a t spc n o t e dot t x t" \
+            "AURORA_SYSCALL_COPY_OK|c p spc n o t e dot t x t spc c o p y dot t x t" \
+            "AURORA_SYSCALL_UNLINK_OK|r m spc c o p y dot t x t" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash c o p y c h k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f spc p a t h s" \
             "AURORA_SYSCALL_READDIR_OK|l s" \

@@ -22,5 +22,10 @@ int main(void){
  if(!fat_cd("////")||!cwd_is("/"))return 9;
  if(!fat_cd("..")||!cwd_is("/"))return 10;
  if(fat_cd(0)||!cwd_is("/"))return 11;
+ aurora_file_info_t info;
+ if(!fat_stat("/",&info)||info.type!=2||info.size)return 12;
+ if(!fat_stat("/docs/nest",&info)||info.type!=2)return 13;
+ if(!fat_stat("/docs/nest/NOTE.TXT",&info)||info.type!=1||info.size)return 14;
+ if(fat_stat("/docs/absent",&info))return 15;
  return 0;
 }

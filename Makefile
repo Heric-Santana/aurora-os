@@ -10,7 +10,7 @@ build:
 
 USER_CFLAGS = -m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -nostdlib -Wall -Wextra -Iuserland/include
 USER_LDFLAGS = -m elf_i386 -T userland/linker.ld
-USER_APPS = HELLOC CAT WRITE ECHO LS SPAWN SHELL CWDCHECK PROCCHK
+USER_APPS = HELLOC CAT WRITE ECHO LS SPAWN SHELL CWDCHECK PROCCHK COPYCHK
 userland: $(addprefix build/,$(addsuffix .ELF,$(USER_APPS)))
 build/user-crt0.o: userland/crt0.S | build
 	$(CC) $(USER_CFLAGS) -c $< -o $@
@@ -106,3 +106,8 @@ build/user-proccheck.o: userland/apps/proccheck.c | build
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 build/PROCCHK.ELF: build/user-crt0.o build/libaurora.o build/user-proccheck.o userland/linker.ld
 	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-proccheck.o -o $@
+
+build/user-copycheck.o: userland/apps/copycheck.c | build
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+build/COPYCHK.ELF: build/user-crt0.o build/libaurora.o build/user-copycheck.o userland/linker.ld
+	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-copycheck.o -o $@
