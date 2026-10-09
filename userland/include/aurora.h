@@ -19,6 +19,12 @@ static inline int32_t aurora_spawn(const char*path,const char*args){return auror
 static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
 static inline int32_t aurora_wait(int pid,int*status){return aurora_syscall3(10,(uint32_t)pid,(uint32_t)status,0);}
 static inline int32_t aurora_console_mode(int enabled){return aurora_syscall3(11,(uint32_t)enabled,0,0);}
+static inline int32_t aurora_chdir(const char*path){return aurora_syscall3(12,(uint32_t)path,0,0);}
+static inline int32_t aurora_getcwd(char*buf,uint32_t cap){return aurora_syscall3(13,(uint32_t)buf,cap,0);}
+static inline int32_t aurora_touch(const char*path){return aurora_syscall3(14,(uint32_t)path,0,0);}
+static inline int32_t aurora_mkdir(const char*path){return aurora_syscall3(15,(uint32_t)path,0,0);}
+static inline int32_t aurora_unlink(const char*path){return aurora_syscall3(16,(uint32_t)path,0,0);}
+static inline int32_t aurora_rmdir(const char*path){return aurora_syscall3(17,(uint32_t)path,0,0);}
 static inline void aurora_exit(uint32_t code){(void)aurora_syscall3(0,code,0,0);for(;;){}}
 uint32_t aurora_strlen(const char*s);
 int aurora_streq(const char*a,const char*b);
