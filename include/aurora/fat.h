@@ -15,4 +15,5 @@ int fat_write_file(const char *name,const char *text);
 int fat_write_bytes(const char *name,const uint8_t *data,uint32_t length);
 int fat_rm(const char *path);
 int fat_rmdir(const char *path);
+int fat_getcwd_text(char *buffer,uint32_t capacity);
 #endif
