@@ -2,6 +2,9 @@
 #define AURORA_SCHEDULER_H
 #include <stdint.h>
 typedef enum{TASK_UNUSED=0,TASK_READY,TASK_RUNNING,TASK_BLOCKED,TASK_TERMINATED} task_state_t;
+typedef struct{uint32_t pid,parent,state;} aurora_process_t;
+uint32_t scheduler_process_snapshot(aurora_process_t*out,uint32_t capacity);
+int scheduler_kill_user_child(uint32_t pid);
 void scheduler_init(void);
 uint32_t scheduler_tick(uint32_t esp);
 uint32_t scheduler_switches(void);

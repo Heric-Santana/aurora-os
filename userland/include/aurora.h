@@ -26,6 +26,10 @@ static inline int32_t aurora_mkdir(const char*path){return aurora_syscall3(15,(u
 static inline int32_t aurora_unlink(const char*path){return aurora_syscall3(16,(uint32_t)path,0,0);}
 static inline int32_t aurora_rmdir(const char*path){return aurora_syscall3(17,(uint32_t)path,0,0);}
 static inline void aurora_exit(uint32_t code){(void)aurora_syscall3(0,code,0,0);for(;;){}}
+/* Process state values: unused=0, ready=1, running=2, blocked=3, terminated=4. */
+typedef struct{uint32_t pid,parent,state;} aurora_process_t;
+static inline int32_t aurora_process_list(aurora_process_t*buffer,uint32_t capacity){return aurora_syscall3(18,(uint32_t)buffer,capacity,0);}
+static inline int32_t aurora_kill(uint32_t pid){return aurora_syscall3(19,pid,0,0);}
 uint32_t aurora_strlen(const char*s);
 int aurora_streq(const char*a,const char*b);
 void aurora_memset(void*dst,uint8_t v,uint32_t n);

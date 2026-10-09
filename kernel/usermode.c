@@ -75,6 +75,16 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
  if(number==15u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_mkdir(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_MKDIR_OK\n");return 0;}
  if(number==16u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_rm(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_UNLINK_OK\n");return 0;}
  if(number==17u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_rmdir(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_RMDIR_OK\n");return 0;}
+ if(number==18u){
+  aurora_process_t snapshot[8];if(!arg2||arg2>8u)return 0xFFFFFFFFu;
+  uint32_t n=scheduler_process_snapshot(snapshot,arg2);
+  if(!copy_to_user(arg,snapshot,n*sizeof(snapshot[0])))return 0xFFFFFFFFu;
+  serial_write("AURORA_SYSCALL_PROCESS_LIST_OK\n");return n;
+ }
+ if(number==19u){
+  if(!scheduler_kill_user_child(arg)){serial_write("AURORA_SYSCALL_KILL_DENIED_OK\n");return 0xFFFFFFFFu;}
+  serial_write("AURORA_SYSCALL_KILL_OK\n");return 0;
+ }
  if(number==5u){if(arg<3u||arg>=3u+USER_FD_MAX)return 0xFFFFFFFFu;user_fd_t*f=&user_fds[arg-3u];if(!f->used||f->owner!=scheduler_current_pid())return 0xFFFFFFFFu;f->used=0;f->owner=f->size=f->pos=0;serial_write("AURORA_SYSCALL_CLOSE_OK\n");return 0;}
  return 0xFFFFFFFFu;
 }

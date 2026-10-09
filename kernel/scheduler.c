@@ -93,3 +93,17 @@ int scheduler_adopt_user_child(uint32_t pid){
  if(s<0||!tasks[current].user||parent_pid[s])return 0;
  parent_pid[s]=tasks[current].pid;return 1;
 }
+
+uint32_t scheduler_process_snapshot(aurora_process_t*out,uint32_t capacity){
+ if(!out)return 0;uint32_t n=0;
+ for(uint32_t i=0;i<MAX_TASKS&&n<capacity;i++)if(tasks[i].state!=TASK_UNUSED){
+  out[n].pid=tasks[i].pid;out[n].parent=parent_pid[i];out[n].state=(uint32_t)tasks[i].state;n++;
+ }
+ return n;
+}
+int scheduler_kill_user_child(uint32_t pid){
+ int s=slot_for_pid(pid);
+ if(!tasks[current].user||s<0||pid==tasks[current].pid||!tasks[s].user||
+    parent_pid[s]!=tasks[current].pid||tasks[s].state==TASK_TERMINATED)return 0;
+ return scheduler_terminate_status(pid,143);
+}

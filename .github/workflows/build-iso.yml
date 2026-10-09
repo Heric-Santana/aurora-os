@@ -56,6 +56,11 @@ jobs:
           gcc -m32 -O2 -ffunction-sections -fdata-sections -Iinclude -Wl,--gc-sections tests/fat-paths.c -o build/fat-paths-test
           build/fat-paths-test
 
+      - name: Test process control and child ownership
+        run: |
+          gcc -m32 -O2 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/process-control.c -o build/process-control-test
+          build/process-control-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -168,6 +173,7 @@ jobs:
           mcopy -i build/fat.img build/LS.ELF ::BIN/LS.ELF
           mcopy -i build/fat.img build/SPAWN.ELF ::BIN/SPAWN.ELF
           mcopy -i build/fat.img build/CWDCHECK.ELF ::BIN/CWDCHECK.ELF
+          mcopy -i build/fat.img build/PROCCHECK.ELF ::BIN/PROCCHECK.ELF
           mcopy -i build/fat.img build/SHELL.ELF ::BIN/SHELL.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
@@ -206,6 +212,8 @@ jobs:
           # Exercise the filesystem commands now owned by the boot Ring3 shell.
           for spec in \
             "AURORA_SYSCALL_GETCWD_OK|p w d" \
+            "AURORA_SYSCALL_PROCESS_LIST_OK|p s" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash p r o c c h e c k dot e l f" \
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f spc p a t h s" \
@@ -280,6 +288,22 @@ jobs:
           for i in $(seq 1 50); do after_nested_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_nested_wait" -gt "$before_nested_wait" ] && break; sleep 0.2; done
           test "$after_nested_wait" -gt "$before_nested_wait"
           echo "AURORA_CONSOLE_OWNERSHIP_OK"
+
+          # Starting an asynchronous app must return control to the shell.
+          before_run_spawn="$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)"
+          for key in r u n spc slash b i n slash h e l l o c dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_run_spawn="$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)"; [ "$after_run_spawn" -gt "$before_run_spawn" ] && break; sleep 0.2; done
+          test "$after_run_spawn" -gt "$before_run_spawn"
+          before_run_pwd="$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)"
+          for key in p w d ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_run_pwd="$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)"; [ "$after_run_pwd" -gt "$before_run_pwd" ] && break; sleep 0.2; done
+          test "$after_run_pwd" -gt "$before_run_pwd"
+          before_kill_denied="$(grep -c AURORA_SYSCALL_KILL_DENIED_OK build/qemu-serial.log || true)"
+          for key in k i l l spc 1 ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do after_kill_denied="$(grep -c AURORA_SYSCALL_KILL_DENIED_OK build/qemu-serial.log || true)"; [ "$after_kill_denied" -gt "$before_kill_denied" ] && break; sleep 0.2; done
+          test "$after_kill_denied" -gt "$before_kill_denied"
+          ! grep -q AURORA_KERNEL_PANIC build/qemu-serial.log
+          echo "AURORA_RING3_PROCESS_CONTROL_OK"
 
           before_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
           for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
