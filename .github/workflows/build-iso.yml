@@ -120,6 +120,7 @@ jobs:
           mcopy -i build/fat.img build/ECHO.ELF ::BIN/ECHO.ELF
           mcopy -i build/fat.img build/LS.ELF ::BIN/LS.ELF
           mcopy -i build/fat.img build/SPAWN.ELF ::BIN/SPAWN.ELF
+          mcopy -i build/fat.img build/SHELL.ELF ::BIN/SHELL.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
           qemu-system-i386 \
             -m 128M \
@@ -225,6 +226,16 @@ jobs:
           test "$after_spawn" -gt "$before_spawn"
           ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
           echo "AURORA_RING3_DIR_PROCESS_OK"
+          # Start the first interactive shell in Ring3 and feed it keyboard input.
+          for key in e x e c spc slash b i n slash s h e l l dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
+          for i in $(seq 1 50); do grep -q "AURORA_SYSCALL_CONSOLE_MODE_OK" build/qemu-serial.log 2>/dev/null && break; sleep 0.2; done
+          grep -q "AURORA_SYSCALL_CONSOLE_MODE_OK" build/qemu-serial.log
+          for key in e c h o spc r i n g 3 ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
+          for i in $(seq 1 50); do grep -q "AURORA_SYSCALL_CONSOLE_READ_OK" build/qemu-serial.log 2>/dev/null && break; sleep 0.2; done
+          grep -q "AURORA_SYSCALL_CONSOLE_READ_OK" build/qemu-serial.log
+          ! grep -q "AURORA_KERNEL_PANIC" build/qemu-serial.log
+          echo "AURORA_RING3_SHELL_OK"
+
 
           # Run a process that deliberately touches an unmapped user page.
           for key in e x e c spc slash b i n slash f a u l t dot e l f ret; do
