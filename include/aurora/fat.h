@@ -10,6 +10,10 @@ void fat_process_release(uint32_t pid);
 typedef struct{uint32_t size,type;} aurora_file_info_t;
 int fat_stat(const char*path,aurora_file_info_t*out);
 int fat_copy_file(const char*source,const char*destination);
+typedef struct{uint32_t size,lba;uint16_t cluster,offset;uint8_t active;} fat_file_ref_t;
+int fat_file_open(const char *path,fat_file_ref_t *ref);
+int fat_file_read(const fat_file_ref_t *ref,uint32_t offset,uint8_t *buffer,uint32_t capacity,uint32_t *count);
+void fat_file_close(fat_file_ref_t *ref);
 int fat_init(void);
 int fat_list_root(void);
 int fat_list_dir_text(const char *path,char *buffer,uint32_t capacity,uint32_t *size);
@@ -26,3 +30,4 @@ int fat_rm(const char *path);
 int fat_rmdir(const char *path);
 int fat_getcwd_text(char *buffer,uint32_t capacity);
 #endif
+

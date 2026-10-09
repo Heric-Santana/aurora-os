@@ -185,6 +185,7 @@ jobs:
           mcopy -i build/fat.img build/CWDCHECK.ELF ::BIN/CWDCHECK.ELF
           mcopy -i build/fat.img build/PROCCHK.ELF ::BIN/PROCCHK.ELF
           mcopy -i build/fat.img build/COPYCHK.ELF ::BIN/COPYCHK.ELF
+          mcopy -i build/fat.img build/READCHK.ELF ::BIN/READCHK.ELF
           mcopy -i build/fat.img build/BIN.DAT ::DOCS/BIN.DAT
           mcopy -i build/fat.img build/BIG.DAT ::DOCS/BIG.DAT
           mcopy -i build/fat.img build/EDGE.DAT ::DOCS/EDGE.DAT
@@ -235,6 +236,7 @@ jobs:
             "AURORA_SYSCALL_COPY_OK|c p spc n o t e dot t x t spc c o p y dot t x t" \
             "AURORA_SYSCALL_UNLINK_OK|r m spc c o p y dot t x t" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c o p y c h k dot e l f" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f spc p a t h s" \
             "AURORA_SYSCALL_READDIR_OK|l s" \
@@ -697,3 +699,4 @@ jobs:
             build/qemu-serial.log
           if-no-files-found: error
           retention-days: 30
+

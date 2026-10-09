@@ -5,7 +5,7 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return *a==0&&*b==0;}
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
-static void cat(const char*p){char b[256];int fd=aurora_open(p);if(fd<0){aurora_puts("cat: file not found\n");return;}for(;;){int n=aurora_read(fd,b,sizeof(b)-1);if(n<=0)break;b[n]=0;aurora_puts(b);}aurora_close(fd);aurora_puts("\n");}
+static void cat(const char*p){char b[256];int fd=aurora_open(p);if(fd<0){aurora_puts("cat: file not found\n");return;}for(;;){int n=aurora_read(fd,b,sizeof(b)-1);if(n<0){aurora_puts("cat: read failed\n");break;}if(!n)break;b[n]=0;aurora_puts(b);}aurora_close(fd);aurora_puts("\n");}
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
  if(same(cmd,"help")){aurora_puts("help echo ls pwd cd cat touch mkdir write rm rmdir exec run ps kill wait stat cp exit\n");return;}
@@ -33,3 +33,4 @@ int main(void){
  while(running){char ch;if(aurora_console_read(&ch)<=0)continue;if(ch=='\n'){aurora_puts("\n");line[n]=0;run(line);n=0;if(running)aurora_puts("aurora$ ");}else if(ch=='\b'){if(n){n--;aurora_puts("\b \b");}}else if(ch>=' '&&n+1<sizeof(line)){line[n++]=ch;char s[2]={ch,0};aurora_puts(s);}}
  aurora_console_mode(0);aurora_puts("Leaving Ring3 shell.\n");return 0;
 }
+

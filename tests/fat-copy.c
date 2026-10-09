@@ -24,6 +24,16 @@ int main(void){
  entry(disk[2],"SRC.BIN",32,2,1300);entry(disk[2]+32,"DST.BIN",32,5,3);entry(disk[2]+64,"EMPTY.BIN",32,0,0);
  set_fat(2,3);set_fat(3,4);set_fat(4,0xFFFF);set_fat(5,0xFFFF);
  for(uint32_t i=0;i<1300;i++)disk[3+i/512][i%512]=(uint8_t)(i%251);
+ fat_file_ref_t a,b;uint8_t output[700];uint32_t count;
+ if(!fat_file_open("/SRC.BIN",&a)||!fat_file_open("/./SRC.BIN",&b))return 20;
+ if(!fat_file_read(&a,499,output,700,&count)||count!=700)return 21;
+ for(uint32_t i=0;i<count;i++)if(output[i]!=(uint8_t)((499+i)%251))return 22;
+ if(!fat_file_read(&a,1299,output,700,&count)||count!=1||output[0]!=(uint8_t)(1299%251))return 23;
+ if(!fat_file_read(&a,1300,output,700,&count)||count)return 24;
+ fail_read=4;if(fat_file_read(&a,499,output,700,&count))return 25;
+ if(fat_write_bytes("/SRC.BIN",output,3)||fat_rm("/SRC.BIN")||fat_copy_file("/EMPTY.BIN","/SRC.BIN"))return 26;
+ fat_file_close(&a);if(fat_rm("/SRC.BIN"))return 27;
+ fat_file_close(&b);if(fat_file_read(&b,0,output,1,&count))return 28;
  if(!fat_copy_file("/SRC.BIN","/DST.BIN")||!copied(32)||rd16(disk[1]+10))return 1;
  if(fat_copy_file("/SRC.BIN","/./SRC.BIN")||!copied(32))return 2;
  uint32_t before=used();fail_write=6;
@@ -37,3 +47,4 @@ int main(void){
  if(fat_copy_file("/MISSING.BIN","/DST.BIN")||rd32(disk[2]+32+28))return 8;
  return 0;
 }
+

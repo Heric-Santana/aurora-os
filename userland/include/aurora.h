@@ -10,10 +10,12 @@ static inline int32_t aurora_syscall3(uint32_t n,uint32_t a,uint32_t b,uint32_t 
 static inline int32_t aurora_getpid(void){return aurora_syscall3(2,0,0,0);}
 static inline int32_t aurora_puts(const char*s){return aurora_syscall3(1,(uint32_t)s,0,0);}
 static inline int32_t aurora_open(const char*path){return aurora_syscall3(3,(uint32_t)path,0,0);}
+/* Reads advance the descriptor; calls may return at most 4096 bytes. */
 static inline int32_t aurora_read(int fd,void*buf,uint32_t count){return aurora_syscall3(4,(uint32_t)fd,count,(uint32_t)buf);}
 static inline int32_t aurora_close(int fd){return aurora_syscall3(5,(uint32_t)fd,0,0);}
 /* Overwrites or creates a FAT16 file; currently limited to 4096 bytes/call. */
 static inline int32_t aurora_write_file(const char*path,const void*buf,uint32_t count){return aurora_syscall3(6,(uint32_t)path,(uint32_t)buf,count);}
+/* Reads advance the descriptor; calls may return at most 4096 bytes. */
 static inline int32_t aurora_readdir(const char*path,void*buf,uint32_t count){return aurora_syscall3(7,(uint32_t)path,(uint32_t)buf,count);}
 static inline int32_t aurora_spawn(const char*path,const char*args){return aurora_syscall3(8,(uint32_t)path,(uint32_t)args,0);}
 static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
@@ -38,3 +40,4 @@ uint32_t aurora_strlen(const char*s);
 int aurora_streq(const char*a,const char*b);
 void aurora_memset(void*dst,uint8_t v,uint32_t n);
 #endif
+
