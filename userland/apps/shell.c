@@ -5,6 +5,7 @@
 #include <lineedit.h>
 #include <completion.h>
 #include <filecounts.h>
+#include <headlines.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -66,6 +67,19 @@ static void wc(const char*path){
  aurora_puts("LINES WORDS BYTES\n");
  if(aurora_console_write(out,length)!=(int)length)aurora_puts("wc: output failed\n");
 }
+static void head(const char*path,uint32_t remaining){
+ int fd=aurora_open(path);uint8_t data[256];int last='\n';
+ if(fd<0){aurora_puts("head: cannot open file\n");return;}
+ while(remaining){int n=aurora_read(fd,data,sizeof(data));
+  if(n<0){aurora_puts("head: read failed\n");break;}
+  if(!n)break;
+  uint32_t used=headlines_take(&remaining,data,(uint32_t)n);
+  uint32_t shown=0;for(uint32_t i=0;i<used;i++){char ch=aurora_pager_text(data[i]);if(ch)data[shown++]=(uint8_t)ch;}
+  if(shown&&aurora_console_write(data,shown)!=(int)shown){aurora_puts("head: output failed\n");break;}
+  if(shown)last=data[shown-1];
+ }
+ aurora_close(fd);if(last!='\n')aurora_puts("\n");
+}
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
  if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\n");return;}
@@ -84,6 +98,14 @@ static void run(char*cmd){
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
  if(same(cmd,"hexdump")||starts(cmd,"hexdump ")){const char*p=cmd+7;while(*p==' ')p++;if(!*p)aurora_puts("usage: hexdump <file>\n");else hexdump(p);return;}
  if(same(cmd,"wc")||starts(cmd,"wc ")){const char*p=cmd+2;while(*p==' ')p++;if(!*p)aurora_puts("usage: wc <file>\n");else wc(p);return;}
+ if(same(cmd,"head")||starts(cmd,"head ")){
+  char*p=cmd+4;uint32_t lines=10;while(*p==' ')p++;
+  if(starts(p,"-n ")){p+=3;while(*p==' ')p++;char*number=p;while(*p&&*p!=' ')p++;
+   if(!*p){aurora_puts("usage: head [-n 1..1000] <file>\n");return;}
+   *p++=0;if(!parse_pid(number,&lines)||lines>1000u){aurora_puts("usage: head [-n 1..1000] <file>\n");return;}while(*p==' ')p++;
+  }
+  if(!*p)aurora_puts("usage: head [-n 1..1000] <file>\n");else head(p,lines);return;
+ }
  if(same(cmd,"more")||starts(cmd,"more ")){const char*p=cmd+4;while(*p==' ')p++;if(!*p)aurora_puts("usage: more <file>\n");else more(p);return;}
  if(starts(cmd,"cat ")){cat(cmd+4);return;}
  if(starts(cmd,"touch ")){if(aurora_touch(cmd+6)<0)aurora_puts("touch failed\n");return;}
