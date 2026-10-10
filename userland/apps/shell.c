@@ -55,7 +55,7 @@ static void hexdump(const char*path){
 }
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
- if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
@@ -96,6 +96,11 @@ int main(void){
   if(ch=='\n'){
    editor_move(editor.length);aurora_puts("\n");history_push(&history,editor.text);run(editor.text);
    editor=(aurora_editor_t){0};if(running)aurora_puts("aurora$ ");
+  }else if(ch==AURORA_CTRL_C){
+   editor_move(editor.length);aurora_puts("^C\n");
+   editor=(aurora_editor_t){0};history.browse=0;aurora_puts("aurora$ ");
+  }else if(ch==AURORA_CTRL_L){
+   if(aurora_console_clear()==0){aurora_puts("aurora$ ");aurora_puts(editor.text);aurora_console_move((int32_t)editor.cursor-(int32_t)editor.length);}
   }else if(ch==AURORA_KEY_UP||ch==AURORA_KEY_DOWN){
    const char*selected=history_move(&history,ch==AURORA_KEY_UP,editor.text);
    if(selected&&editor_move(editor.length)){
@@ -107,8 +112,8 @@ int main(void){
    if(line_complete(&editor)){history.browse=0;editor_suffix(start,0);}
   }else if(ch==AURORA_KEY_LEFT){if(editor.cursor)editor_move(editor.cursor-1u);
   }else if(ch==AURORA_KEY_RIGHT){if(editor.cursor<editor.length)editor_move(editor.cursor+1u);
-  }else if(ch==AURORA_KEY_HOME){editor_move(0);
-  }else if(ch==AURORA_KEY_END){editor_move(editor.length);
+  }else if(ch==AURORA_KEY_HOME||ch==AURORA_CTRL_A){editor_move(0);
+  }else if(ch==AURORA_KEY_END||ch==AURORA_CTRL_E){editor_move(editor.length);
   }else if(ch==AURORA_KEY_DELETE||ch=='\b'){
    if(ch=='\b'&&(!editor.cursor||!editor_move(editor.cursor-1u)))continue;
    if(line_delete(&editor)){history.browse=0;editor_suffix(editor.cursor,1);}

@@ -347,6 +347,18 @@ jobs:
           for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_OPEN_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
           test "$now" -gt "$before"
           echo "AURORA_RING3_COMPLETION_OK"
+          # Cancel pending input without executing it or losing console ownership.
+          for key in t o u c h spc slash c a n c e l dot t x t home ctrl-c; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
+          before_clear=$(grep -c AURORA_SYSCALL_CONSOLE_CLEAR_OK build/qemu-serial.log || true)
+          for keys in "p w d" "d ctrl-a p w ctrl-e" "p d left ctrl-l w"; do
+            before=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+            test "$now" -gt "$before"
+          done
+          now_clear=$(grep -c AURORA_SYSCALL_CONSOLE_CLEAR_OK build/qemu-serial.log || true)
+          test "$now_clear" -gt "$before_clear"
+          echo "AURORA_RING3_CTRL_SHORTCUTS_OK"
           # Pager must pause, advance a single line, continue a page, and quit.
           for mode in continue quit; do
             closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)
@@ -806,6 +818,11 @@ jobs:
           mcopy -i build/verified-fat.img ::EDIT.TXT build/typed-edit.txt
           cmp build/EXPECTED_EDIT.TXT build/typed-edit.txt
           echo "AURORA_WRAPPED_LINE_EDIT_BYTES_OK"
+          if mdir -i build/verified-fat.img ::CANCEL.TXT >/dev/null 2>&1; then
+            echo 'Cancelled command unexpectedly created CANCEL.TXT'
+            exit 1
+          fi
+          echo "AURORA_CANCELLED_INPUT_NO_FILE_OK"
           echo "AURORA_MODIFIER_TYPED_BYTES_OK"
           echo "AURORA_STREAMING_COPY_BYTES_OK"
 

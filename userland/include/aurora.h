@@ -44,6 +44,10 @@ static inline int32_t aurora_spawn(const char*path,const char*args){return auror
 #define AURORA_KEY_HOME 0x15
 #define AURORA_KEY_END 0x16
 #define AURORA_KEY_DELETE 0x17
+#define AURORA_CTRL_A 0x01
+#define AURORA_CTRL_C 0x03
+#define AURORA_CTRL_E 0x05
+#define AURORA_CTRL_L 0x0C
 /* Only the current console owner may clear the terminal. */
 static inline int32_t aurora_console_move(int32_t delta){return aurora_syscall3(26,(uint32_t)delta,0,0);}
 static inline int32_t aurora_console_clear(void){return aurora_syscall3(25,0,0,0);}
