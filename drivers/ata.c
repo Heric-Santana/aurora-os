@@ -12,11 +12,13 @@
 #define STATUS 0x1F7
 #define CMD 0x1F7
 #define ALT_STATUS 0x3F6
+/* A busy host can defer emulated disk completion; keep every poll bounded. */
+#define ATA_POLL_LIMIT 10000000u
 static int present; static char model[41];
 static void settle(void){for(uint32_t i=0;i<4;i++)(void)inb(ALT_STATUS);}
-static int wait_busy(void){for(uint32_t i=0;i<1000000;i++)if(!(inb(STATUS)&0x80))return 1;serial_write("AURORA_ATA_BUSY_TIMEOUT\n");return 0;}
-static int wait_drq(void){for(uint32_t i=0;i<1000000;i++){uint8_t s=inb(STATUS);if(s&0x80)continue;if(s&0x21){serial_write("AURORA_ATA_DRQ_ERROR\n");return 0;}if(s&8)return 1;}serial_write("AURORA_ATA_DRQ_TIMEOUT\n");return 0;}
-static int wait_done(void){for(uint32_t i=0;i<1000000;i++){uint8_t s=inb(STATUS);if(s&0x80)continue;if(s&0x21){serial_write("AURORA_ATA_DONE_ERROR\n");return 0;}if(!(s&8))return 1;}serial_write("AURORA_ATA_DONE_TIMEOUT\n");return 0;}
+static int wait_busy(void){for(uint32_t i=0;i<ATA_POLL_LIMIT;i++)if(!(inb(STATUS)&0x80))return 1;serial_write("AURORA_ATA_BUSY_TIMEOUT\n");return 0;}
+static int wait_drq(void){for(uint32_t i=0;i<ATA_POLL_LIMIT;i++){uint8_t s=inb(STATUS);if(s&0x80)continue;if(s&0x21){serial_write("AURORA_ATA_DRQ_ERROR\n");return 0;}if(s&8)return 1;}serial_write("AURORA_ATA_DRQ_TIMEOUT\n");return 0;}
+static int wait_done(void){for(uint32_t i=0;i<ATA_POLL_LIMIT;i++){uint8_t s=inb(STATUS);if(s&0x80)continue;if(s&0x21){serial_write("AURORA_ATA_DONE_ERROR\n");return 0;}if(!(s&8))return 1;}serial_write("AURORA_ATA_DONE_TIMEOUT\n");return 0;}
 int ata_init(void){
  present=0;outb(DRIVE,0xA0);for(int i=0;i<4;i++)(void)inb(STATUS);
  outb(SECC,0);outb(LBA0,0);outb(LBA1,0);outb(LBA2,0);outb(CMD,0xEC);
