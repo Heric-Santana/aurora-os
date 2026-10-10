@@ -8,6 +8,7 @@
 #include <headlines.h>
 #include <taillines.h>
 #include <filecompare.h>
+#include <filechecksum.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -108,6 +109,13 @@ static void cmp(const char*a,const char*b){
  else if(!result)aurora_puts("files are identical\n");
  else{aurora_puts("files differ at byte offset ");print_number(offset);aurora_puts("\n");}
 }
+static void checksum(const char*path){
+ int fd=aurora_open(path);if(fd<0){aurora_puts("crc32: cannot open file\n");return;}
+ uint32_t crc;int result=filechecksum_stream(compare_read,&fd,&crc);aurora_close(fd);
+ if(result<0){aurora_puts("crc32: read failed\n");return;}
+ char out[10];uint32_t count=filechecksum_format(out,sizeof(out),crc);aurora_puts("CRC32: ");
+ if(aurora_console_write(out,count)!=(int)count)aurora_puts("crc32: output failed\n");
+}
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
  if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\n");return;}
@@ -133,6 +141,7 @@ static void run(char*cmd){
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
  if(same(cmd,"hexdump")||starts(cmd,"hexdump ")){const char*p=cmd+7;while(*p==' ')p++;if(!*p)aurora_puts("usage: hexdump <file>\n");else hexdump(p);return;}
  if(same(cmd,"wc")||starts(cmd,"wc ")){const char*p=cmd+2;while(*p==' ')p++;if(!*p)aurora_puts("usage: wc <file>\n");else wc(p);return;}
+ if(same(cmd,"crc32")||starts(cmd,"crc32 ")){const char*p=cmd+5;while(*p==' ')p++;if(!*p)aurora_puts("usage: crc32 <file>\n");else checksum(p);return;}
  if(same(cmd,"head")||starts(cmd,"head ")||same(cmd,"tail")||starts(cmd,"tail ")){
   int from_end=cmd[0]=='t';const char*usage=from_end?"usage: tail [-n 1..1000] <file>\n":"usage: head [-n 1..1000] <file>\n";
   char*p=cmd+4;uint32_t lines=10;while(*p==' ')p++;

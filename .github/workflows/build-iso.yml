@@ -121,6 +121,8 @@ jobs:
           build/taillines-test
           gcc -O2 -Wall -Wextra -Iuserland/include tests/filecompare.c -o build/filecompare-test
           build/filecompare-test
+          gcc -O2 -Wall -Wextra -Iuserland/include tests/filechecksum.c -o build/filechecksum-test
+          build/filechecksum-test
           gcc -O2 -Wall -Wextra -Iuserland/include tests/filecounts.c -o build/filecounts-test
           build/filecounts-test
 
@@ -403,6 +405,13 @@ jobs:
             test "$((now_closed-before_closed))" -eq 2
           done
           echo "AURORA_RING3_CMP_OK"
+          for keys in "c r c 3 2 spc b i g dot d a t" "c r c 3 2 spc b i n dot d a t" "c r c 3 2 spc e m p t y dot d a t"; do
+            before_closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+            for i in $(seq 1 50); do now_closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true); [ "$now_closed" -gt "$before_closed" ] && break; sleep 0.2; done
+            test "$now_closed" -gt "$before_closed"
+          done
+          echo "AURORA_RING3_CRC32_OK"
           # Cancel pending input without executing it or losing console ownership.
           for key in t o u c h spc slash c a n c e l dot t x t home ctrl-c; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
           before_clear=$(grep -c AURORA_SYSCALL_CONSOLE_CLEAR_OK build/qemu-serial.log || true)
