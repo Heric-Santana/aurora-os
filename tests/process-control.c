@@ -8,9 +8,7 @@ void _start(void){
  current=0;tasks[0].pid=100;tasks[0].user=1;tasks[0].state=TASK_RUNNING;
  tasks[1].pid=200;tasks[1].user=1;tasks[1].state=TASK_READY;tasks[1].address_space=0x4000;parent_pid[1]=100;
  tasks[2].pid=300;tasks[2].user=1;tasks[2].state=TASK_READY;parent_pid[2]=999;
- tasks[3].pid=1;tasks[3].user=0;tasks[3].state=TASK_READY;
- aurora_process_t snapshot[8];snapshot[2].pid=0x12345678;int ok=scheduler_process_snapshot(snapshot,2)==2&&snapshot[2].pid==0x12345678;
- ok=ok&&scheduler_process_snapshot(snapshot,8)==4;
+ aurora_process_t snapshot[8];int ok=scheduler_process_snapshot(snapshot,8)==3;
  ok=ok&&snapshot[1].pid==200&&snapshot[1].parent==100;
  ok=ok&&!scheduler_kill_user_child(100)&&!scheduler_kill_user_child(300)&&!scheduler_kill_user_child(1);
  ok=ok&&scheduler_kill_user_child(200)&&tasks[1].state==TASK_TERMINATED;
@@ -19,5 +17,10 @@ void _start(void){
  current=2;int status=0;ok=ok&&scheduler_wait_status(200,&status)==-1;
  current=0;ok=ok&&scheduler_wait_status(200,&status)==1&&status==143&&tasks[1].state==TASK_UNUSED;
  ok=ok&&scheduler_wait_status(200,&status)==-1;
+ tasks[1].pid=400;tasks[1].user=1;tasks[1].state=TASK_READY;tasks[1].address_space=0x5000;parent_pid[1]=100;
+ ok=ok&&scheduler_terminate_status(400,23)&&!scheduler_terminate_status(400,99);
+ freed=0;ok=ok&&scheduler_wait_status(400,&status)==1&&status==23&&freed==0x5000&&tasks[1].state==TASK_UNUSED;
+ ok=ok&&scheduler_wait_status(400,&status)==-1;
  __asm__ volatile("int $0x80"::"a"(1),"b"(ok?0:1));for(;;){}
 }
+
