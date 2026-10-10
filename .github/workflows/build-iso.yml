@@ -113,6 +113,11 @@ jobs:
           gcc -O2 -Wall -Wextra -Iuserland/include tests/lineedit.c -o build/lineedit-test
           build/lineedit-test
 
+      - name: Test streaming line word and byte counts
+        run: |
+          gcc -O2 -Wall -Wextra -Iuserland/include tests/filecounts.c -o build/filecounts-test
+          build/filecounts-test
+
       - name: Validate Multiboot kernel
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
@@ -349,6 +354,17 @@ jobs:
           for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_OPEN_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
           test "$now" -gt "$before"
           echo "AURORA_RING3_COMPLETION_OK"
+          # Count empty, text, binary, and >4 KiB files, including command completion.
+          for keys in "w c spc e m p t y dot d a t" "w c spc n o t e dot t x t" "w c spc b i n dot d a t" "w c tab spc b i g dot d a t"; do
+            before=$(grep -c AURORA_SYSCALL_CONSOLE_WRITE_OK build/qemu-serial.log || true)
+            before_closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.08; done
+            for i in $(seq 1 50); do now_closed=$(grep -c AURORA_SYSCALL_CLOSE_OK build/qemu-serial.log || true); [ "$now_closed" -gt "$before_closed" ] && break; sleep 0.2; done
+            test "$now_closed" -gt "$before_closed"
+            now=$(grep -c AURORA_SYSCALL_CONSOLE_WRITE_OK build/qemu-serial.log || true)
+            test "$now" -gt "$before"
+          done
+          echo "AURORA_RING3_WC_OK"
           # Cancel pending input without executing it or losing console ownership.
           for key in t o u c h spc slash c a n c e l dot t x t home ctrl-c; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
           before_clear=$(grep -c AURORA_SYSCALL_CONSOLE_CLEAR_OK build/qemu-serial.log || true)

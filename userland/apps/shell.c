@@ -4,6 +4,7 @@
 #include <history.h>
 #include <lineedit.h>
 #include <completion.h>
+#include <filecounts.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -53,6 +54,18 @@ static void hexdump(const char*path){
  }
  aurora_close(fd);
 }
+static void wc(const char*path){
+ int fd=aurora_open(path);uint8_t data[256];char out[34];aurora_filecounts_t counts={0};
+ if(fd<0){aurora_puts("wc: cannot open file\n");return;}
+ for(;;){int n=aurora_read(fd,data,sizeof(data));
+  if(n<0){aurora_close(fd);aurora_puts("wc: read failed\n");return;}
+  if(!n)break;
+  filecounts_feed(&counts,data,(uint32_t)n);
+ }
+ aurora_close(fd);uint32_t length=filecounts_format(out,sizeof(out),&counts);
+ aurora_puts("LINES WORDS BYTES\n");
+ if(aurora_console_write(out,length)!=(int)length)aurora_puts("wc: output failed\n");
+}
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
  if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\n");return;}
@@ -70,6 +83,7 @@ static void run(char*cmd){
  if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
  if(same(cmd,"hexdump")||starts(cmd,"hexdump ")){const char*p=cmd+7;while(*p==' ')p++;if(!*p)aurora_puts("usage: hexdump <file>\n");else hexdump(p);return;}
+ if(same(cmd,"wc")||starts(cmd,"wc ")){const char*p=cmd+2;while(*p==' ')p++;if(!*p)aurora_puts("usage: wc <file>\n");else wc(p);return;}
  if(same(cmd,"more")||starts(cmd,"more ")){const char*p=cmd+4;while(*p==' ')p++;if(!*p)aurora_puts("usage: more <file>\n");else more(p);return;}
  if(starts(cmd,"cat ")){cat(cmd+4);return;}
  if(starts(cmd,"touch ")){if(aurora_touch(cmd+6)<0)aurora_puts("touch failed\n");return;}
