@@ -18,6 +18,28 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return *a==0&&*b==0;}
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
+static int foreground_wait(int pid,int*status,uint32_t milliseconds){
+ aurora_clock_t start,now;uint32_t duration=0;
+ if(milliseconds){
+  if(aurora_clock(&start)<0||!start.frequency||start.frequency>1000u)return -1;
+  duration=(milliseconds*start.frequency+999u)/1000u+1u;
+ }
+ for(;;){
+  int result=aurora_wait(pid,status);if(result!=0)return result;
+  char ch;int input=aurora_console_read(&ch);if(input<0)return -1;
+  int interrupted=input>0&&ch==AURORA_CTRL_C,expired=0;
+  if(milliseconds){
+   if(aurora_clock(&now)<0||now.frequency!=start.frequency)return -1;
+   expired=(uint32_t)(now.ticks-start.ticks)>=duration;
+  }
+  if(interrupted||expired){
+   int killed=aurora_kill((uint32_t)pid);result=aurora_wait_until_exit(pid,status);
+   if(killed==0)aurora_puts(interrupted?"^C\nexec: child interrupted\n":"exec: timeout; child terminated\n");
+   return result;
+  }
+  if(aurora_yield()<0)return -1;
+ }
+}
 static void cat(const char*p){char b[256];int fd=aurora_open(p);if(fd<0){aurora_puts("cat: file not found\n");return;}for(;;){int n=aurora_read(fd,b,sizeof(b));if(n<0){aurora_puts("cat: read failed\n");break;}if(!n)break;if(aurora_console_write(b,(uint32_t)n)!=n){aurora_puts("cat: output failed\n");break;}}aurora_close(fd);aurora_puts("\n");}
 static int more_key(void){
  aurora_puts("-- more: Space=page Enter=line Q=quit --");
@@ -126,7 +148,7 @@ static void run(char*cmd){
   aurora_puts("MANAGED USED FREE (KiB)\n");print_number(memory.managed_kib);aurora_puts(" ");
   print_number(memory.managed_kib-memory.free_kib);aurora_puts(" ");print_number(memory.free_kib);aurora_puts("\n");return;
  }
- if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
@@ -172,11 +194,7 @@ static void run(char*cmd){
   int pid=aurora_spawn(args.program,args.args);
   if(pid<0){aurora_puts(pid==AURORA_SPAWN_PROCESS_LIMIT?"start: process limit reached; use ps, wait, or kill\n":"start failed\n");return;}
   if(background){aurora_puts("Started PID ");print_number((uint32_t)pid);aurora_puts("\n");return;}
-  int status=0,result=args.timeout_ms?aurora_wait_timeout(pid,&status,args.timeout_ms):aurora_wait_until_exit(pid,&status);
-  if(result==0){
-   int killed=aurora_kill((uint32_t)pid);result=aurora_wait_until_exit(pid,&status);
-   if(killed==0)aurora_puts("exec: timeout; child terminated\n");
-  }
+  int status=0,result=foreground_wait(pid,&status,args.timeout_ms);
   if(result<0)aurora_puts("exec: wait failed\n");
   else if(status!=0){aurora_puts("exec: exit status ");print_number((uint32_t)status);aurora_puts("\n");}
   return;
