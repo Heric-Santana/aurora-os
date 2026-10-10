@@ -299,6 +299,7 @@ jobs:
             "AURORA_SYSCALL_GETCWD_OK|p w d" \
             "AURORA_SYSCALL_PROCESS_LIST_OK|p s" \
             "AURORA_SYSCALL_MEMORY_INFO_OK|f r e e" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash l i f e c h k dot e l f" \
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
             "AURORA_SYSCALL_STAT_OK|s t a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_COPY_OK|c p spc n o t e dot t x t spc c o p y dot t x t" \
@@ -316,7 +317,7 @@ jobs:
             mark="${spec%%|*}"; keys="${spec#*|}"
             before="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"
             polls=50
-            if [ "$mark" = "AURORA_APP_SUITE_OK" ]; then polls=150; fi
+            if [ "$mark" = "AURORA_APP_SUITE_OK" ] || [[ "$keys" == *"l i f e c h k"* ]]; then polls=150; fi
             for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
             for i in $(seq 1 "$polls"); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"
