@@ -57,6 +57,20 @@ static inline int32_t aurora_console_clear(void){return aurora_syscall3(25,0,0,0
 static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
 static inline int32_t aurora_wait(int pid,int*status){return aurora_syscall3(10,(uint32_t)pid,(uint32_t)status,0);}
 static inline int32_t aurora_wait_until_exit(int pid,int*status){int r;while((r=aurora_wait(pid,status))==0){if(aurora_yield()<0)return -1;}return r;}
+/* Returns 1 and consumes status on exit, 0 on timeout, -1 on error.
+ * Timeout leaves the child running and status untouched; 0 ms is a poll. */
+static inline int32_t aurora_wait_timeout(int pid,int*status,uint32_t milliseconds){
+ if(milliseconds>60000u)return -1;
+ int r=aurora_wait(pid,status);if(r!=0||!milliseconds)return r;
+ aurora_clock_t start,now;if(aurora_clock(&start)<0||!start.frequency||start.frequency>1000u)return -1;
+ uint32_t duration=(milliseconds*start.frequency+999u)/1000u+1u;
+ for(;;){
+  if(aurora_yield()<0)return -1;
+  r=aurora_wait(pid,status);if(r!=0)return r;
+  if(aurora_clock(&now)<0||now.frequency!=start.frequency)return -1;
+  if((uint32_t)(now.ticks-start.ticks)>=duration)return 0;
+ }
+}
 static inline int32_t aurora_console_mode(int enabled){return aurora_syscall3(11,(uint32_t)enabled,0,0);}
 static inline int32_t aurora_chdir(const char*path){return aurora_syscall3(12,(uint32_t)path,0,0);}
 static inline int32_t aurora_getcwd(char*buf,uint32_t cap){return aurora_syscall3(13,(uint32_t)buf,cap,0);}
