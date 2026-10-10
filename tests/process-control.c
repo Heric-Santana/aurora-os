@@ -21,6 +21,10 @@ void _start(void){
  ok=ok&&scheduler_terminate_status(400,23)&&!scheduler_terminate_status(400,99);
  freed=0;ok=ok&&scheduler_wait_status(400,&status)==1&&status==23&&freed==0x5000&&tasks[1].state==TASK_UNUSED;
  ok=ok&&scheduler_wait_status(400,&status)==-1;
+ for(uint32_t i=1;i<MAX_TASKS;i++)tasks[i].state=TASK_READY;
+ ok=ok&&!scheduler_user_slot_available();tasks[3].state=TASK_TERMINATED;
+ ok=ok&&!scheduler_user_slot_available();tasks[3].state=TASK_UNUSED;
+ ok=ok&&scheduler_user_slot_available();
  __asm__ volatile("int $0x80"::"a"(1),"b"(ok?0:1));for(;;){}
 }
 

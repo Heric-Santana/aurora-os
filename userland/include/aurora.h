@@ -37,6 +37,7 @@ static inline int32_t aurora_close(int fd){return aurora_syscall3(5,(uint32_t)fd
 static inline int32_t aurora_write_file(const char*path,const void*buf,uint32_t count){return aurora_syscall3(6,(uint32_t)path,(uint32_t)buf,count);}
 /* Reads advance the descriptor; calls may return at most 4096 bytes. */
 static inline int32_t aurora_readdir(const char*path,void*buf,uint32_t count){return aurora_syscall3(7,(uint32_t)path,(uint32_t)buf,count);}
+#define AURORA_SPAWN_PROCESS_LIMIT (-2)
 static inline int32_t aurora_spawn(const char*path,const char*args){return aurora_syscall3(8,(uint32_t)path,(uint32_t)args,0);}
 /* Arrow events in the console byte stream; ordinary text remains ASCII. */
 #define AURORA_KEY_UP 0x11

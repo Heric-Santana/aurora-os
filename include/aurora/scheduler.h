@@ -10,6 +10,7 @@ uint32_t scheduler_tick(uint32_t esp);
 uint32_t scheduler_switches(void);
 uint32_t scheduler_task_count(void);
 uint32_t scheduler_current_pid(void);
+int scheduler_user_slot_available(void);
 int scheduler_current_is_user(void);
 uint32_t scheduler_create_kernel_task(void(*entry)(void));
 uint32_t scheduler_create_user_task(uint32_t entry,uint32_t user_esp);
@@ -24,3 +25,4 @@ void scheduler_reap_terminated(void);
 task_state_t scheduler_task_state(uint32_t pid);
 int scheduler_self_test(void);
 #endif
+

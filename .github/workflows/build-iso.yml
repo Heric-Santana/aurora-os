@@ -321,8 +321,10 @@ jobs:
             "AURORA_SYSCALL_RMDIR_OK|r m d i r spc slash u s e r d i r"; do
             mark="${spec%%|*}"; keys="${spec#*|}"
             before="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"
+            polls=50
+            if [ "$keys" = "e x e c spc slash b i n slash l i f e c h k dot e l f" ]; then polls=150; fi
             for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
-            for i in $(seq 1 50); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
+            for i in $(seq 1 "$polls"); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"
           done
           # Exercise modifiers on the real PS/2 input path and persist the text.

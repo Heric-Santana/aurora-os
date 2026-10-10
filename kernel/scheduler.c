@@ -40,6 +40,7 @@ uint32_t scheduler_create_kernel_task(void(*entry)(void)){
  return 0;
 }
 uint32_t scheduler_create_user_task(uint32_t entry,uint32_t user_esp){return scheduler_create_user_task_space(entry,user_esp,paging_directory_address());}
+int scheduler_user_slot_available(void){for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED)return 1;return 0;}
 uint32_t scheduler_create_user_task_space(uint32_t entry,uint32_t user_esp,uint32_t address_space){
  if(!entry||!user_esp||!address_space)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
