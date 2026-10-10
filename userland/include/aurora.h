@@ -10,6 +10,8 @@ static inline int32_t aurora_syscall3(uint32_t n,uint32_t a,uint32_t b,uint32_t 
 /* Dedicated scheduling trap uses the IRQ saved-context layout. */
 static inline int32_t aurora_yield(void){int32_t result;__asm__ volatile("int $0x81":"=a"(result)::"memory","cc");return result;}
 typedef struct{uint32_t ticks,frequency;} aurora_clock_t;
+typedef struct{uint32_t managed_kib,free_kib;} aurora_memory_info_t;
+static inline int32_t aurora_memory_info(aurora_memory_info_t*out){return aurora_syscall3(27,(uint32_t)out,0,0);}
 static inline int32_t aurora_clock(aurora_clock_t*clock){return aurora_syscall3(24,(uint32_t)clock,0,0);}
 /* Short cooperative delay, rounded up with an extra tick for the initial phase. */
 static inline int32_t aurora_sleep_ms(uint32_t milliseconds){

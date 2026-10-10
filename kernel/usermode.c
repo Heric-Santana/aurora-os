@@ -118,6 +118,12 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   if(console_owner!=scheduler_current_pid()||!terminal_move((int32_t)arg))return 0xFFFFFFFFu;
   return 0;
  }
+ if(number==27u){
+  /* A value-only snapshot; the syscall runs with interrupts disabled. */
+  uint32_t memory[2]={pmm_total_pages()*4u,pmm_free_pages()*4u};
+  if(memory[1]>memory[0]||!copy_to_user(arg,memory,sizeof(memory)))return 0xFFFFFFFFu;
+  serial_write("AURORA_SYSCALL_MEMORY_INFO_OK\n");return 0;
+ }
  if(number==25u){
   if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
   terminal_clear();serial_write("AURORA_SYSCALL_CONSOLE_CLEAR_OK\n");return 0;

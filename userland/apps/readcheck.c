@@ -12,6 +12,13 @@ static int check_private_fds(void){
 int main(int argc,char**argv){
  if(argc>1&&aurora_streq(argv[1],"fds"))return check_private_fds();
  if(argc>1&&aurora_streq(argv[1],"leak")){if(aurora_seek(3,0)>=0)return 2;return aurora_open("/docs/readtmp.dat")<0?1:0;}
+ aurora_memory_info_t memory;
+ if(sizeof(memory)!=8||aurora_memory_info(&memory)<0||!memory.managed_kib||memory.managed_kib>128u*1024u||memory.free_kib>memory.managed_kib||!memory.free_kib)return 34;
+ if(aurora_memory_info((aurora_memory_info_t*)0)>=0||
+    aurora_memory_info((aurora_memory_info_t*)0x100000u)>=0||
+    aurora_memory_info((aurora_memory_info_t*)0x50000000u)>=0||
+    aurora_memory_info((aurora_memory_info_t*)0xBFFFFFFCu)>=0||
+    aurora_memory_info((aurora_memory_info_t*)(uint32_t)&main)>=0)return 35;
  if(aurora_console_clear()>=0||aurora_console_move(1)>=0)return 33;
  uint32_t a,bx=0x12345678u,cx=0xABCDEF01u,dx=0x76543210u,si=0x13579BDFu,di=0x2468ACE0u;
  __asm__ volatile("int $0x81":"=a"(a),"+b"(bx),"+c"(cx),"+d"(dx),"+S"(si),"+D"(di)::"memory","cc");
