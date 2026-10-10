@@ -51,6 +51,8 @@ jobs:
 
       - name: Test user page permissions
         run: |
+          gcc -O2 -ffunction-sections -fdata-sections -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Iinclude -Wl,--gc-sections tests/pmm-release.c -o build/pmm-release-test
+          build/pmm-release-test
           gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/user-permissions.c kernel/paging.c -o build/user-permissions-test
           build/user-permissions-test
 
