@@ -251,6 +251,7 @@ jobs:
           mcopy -i build/fat.img build/COPYCHK.ELF ::BIN/COPYCHK.ELF
           mcopy -i build/fat.img build/READCHK.ELF ::BIN/READCHK.ELF
           mcopy -i build/fat.img build/LIFECHK.ELF ::BIN/LIFECHK.ELF
+          mcopy -i build/fat.img build/APPTEST.ELF ::BIN/APPTEST.ELF
           mcopy -i build/fat.img build/BIN.DAT ::DOCS/BIN.DAT
           mcopy -i build/fat.img build/PAGES.TXT ::DOCS/PAGES.TXT
           mcopy -i build/fat.img build/BIG.DAT ::DOCS/BIG.DAT
@@ -298,19 +299,12 @@ jobs:
             "AURORA_SYSCALL_GETCWD_OK|p w d" \
             "AURORA_SYSCALL_PROCESS_LIST_OK|p s" \
             "AURORA_SYSCALL_MEMORY_INFO_OK|f r e e" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash l i f e c h k dot e l f" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash p r o c c h k dot e l f" \
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
             "AURORA_SYSCALL_STAT_OK|s t a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_COPY_OK|c p spc n o t e dot t x t spc c o p y dot t x t" \
             "AURORA_SYSCALL_UNLINK_OK|r m spc c o p y dot t x t" \
             "AURORA_SYSCALL_CONSOLE_WRITE_OK|h e x d u m p spc b i n dot d a t" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash c o p y c h k dot e l f" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
-            "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f spc p a t h s" \
+            "AURORA_APP_SUITE_OK|e x e c spc slash b i n slash a p p t e s t dot e l f" \
             "AURORA_SYSCALL_READDIR_OK|l s" \
             "AURORA_SYSCALL_OPEN_OK|c a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_TOUCH_OK|t o u c h spc slash u s e r dot t x t" \
@@ -322,7 +316,7 @@ jobs:
             mark="${spec%%|*}"; keys="${spec#*|}"
             before="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"
             polls=50
-            if [ "$keys" = "e x e c spc slash b i n slash l i f e c h k dot e l f" ]; then polls=150; fi
+            if [ "$mark" = "AURORA_APP_SUITE_OK" ]; then polls=150; fi
             for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
             for i in $(seq 1 "$polls"); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"

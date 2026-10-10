@@ -62,7 +62,7 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
  if((cs&3u)!=3u||!scheduler_current_is_user())return 0xFFFFFFFFu;
  if(number==0u){serial_write("AURORA_SYSCALL_EXIT_OK\n");serial_write("AURORA_EXIT_STATUS ");serial_write_hex(arg);serial_write("\n");scheduler_terminate_status(scheduler_current_pid(),(int)arg);return 0;}
  if(number==1u){uint32_t n=0;uint8_t ch;if(arg<0x40000000u||arg>=0xC0000000u){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}while(n<256u){if(!copy_from_user_byte(arg+n,&ch)){serial_write("AURORA_SYSCALL_BAD_USER_PTR_OK\n");return 0xFFFFFFFFu;}if(!ch)break;terminal_putc((char)ch);n++;}serial_write("AURORA_SYSCALL_WRITE_OK\n");return n;}
- if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");return scheduler_current_pid();}
+ if(number==2u){if(arg==0x41555233u){passed=1;serial_write("AURORA_RING3_OK\n");serial_write("AURORA_USER_PROCESS_SYSCALL_OK\n");}serial_write("AURORA_SYSCALL_GETPID_OK\n");if(arg==0x41555453u)serial_write("AURORA_APP_SUITE_OK\n");return scheduler_current_pid();}
  if(number==3u){
   char path[64];if(!copy_user_path(path,arg,sizeof(path)))return 0xFFFFFFFFu;
   uint32_t owner=scheduler_current_pid(),fd;

@@ -25,6 +25,13 @@ void _start(void){
  ok=ok&&!scheduler_user_slot_available();tasks[3].state=TASK_TERMINATED;
  ok=ok&&!scheduler_user_slot_available();tasks[3].state=TASK_UNUSED;
  ok=ok&&scheduler_user_slot_available();
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ tasks[1].pid=600;tasks[1].user=1;tasks[1].state=TASK_READY;tasks[1].address_space=0x6000;parent_pid[1]=100;
+ tasks[2].pid=700;tasks[2].user=1;tasks[2].state=TASK_READY;tasks[2].address_space=0x7000;parent_pid[2]=600;
+ ok=ok&&scheduler_terminate_status(600,23)&&parent_pid[2]==0&&tasks[2].state==TASK_READY;
+ ok=ok&&scheduler_wait_status(600,&status)==1&&status==23&&freed==0x6000;
+ ok=ok&&scheduler_terminate_status(700,7);scheduler_reap_terminated();
+ ok=ok&&freed==0x7000&&tasks[2].state==TASK_UNUSED&&scheduler_wait_status(700,&status)==-1;
  __asm__ volatile("int $0x80"::"a"(1),"b"(ok?0:1));for(;;){}
 }
 
