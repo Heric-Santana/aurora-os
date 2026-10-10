@@ -116,6 +116,8 @@ jobs:
           build/lineedit-test
           gcc -O2 -Wall -Wextra -Werror tests/wait-arguments.c -o build/wait-arguments-test
           build/wait-arguments-test
+          gcc -O2 -Wall -Wextra -Werror tests/exec-arguments.c -o build/exec-arguments-test
+          build/exec-arguments-test
 
       - name: Test streaming line word and byte counts
         run: |
@@ -308,6 +310,8 @@ jobs:
             "AURORA_SYSCALL_UNLINK_OK|r m spc c o p y dot t x t" \
             "AURORA_SYSCALL_CONSOLE_WRITE_OK|h e x d u m p spc b i n dot d a t" \
             "AURORA_APP_SUITE_OK|e x e c spc slash b i n slash a p p t e s t dot e l f" \
+            "AURORA_SYSCALL_KILL_OK|e x e c spc minus t spc 1 0 0 spc slash b i n slash p r o c c h k dot e l f spc c h i l d" \
+            "AURORA_SYSCALL_WAIT_OK|e x e c spc minus t spc 1 0 0 0 spc slash b i n slash p r o c c h k dot e l f spc d o n e" \
             "AURORA_SYSCALL_READDIR_OK|l s" \
             "AURORA_SYSCALL_OPEN_OK|c a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_TOUCH_OK|t o u c h spc slash u s e r dot t x t" \

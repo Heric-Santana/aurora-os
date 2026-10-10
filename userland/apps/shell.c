@@ -10,6 +10,7 @@
 #include <filecompare.h>
 #include <filechecksum.h>
 #include <waitargs.h>
+#include <execargs.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -125,7 +126,7 @@ static void run(char*cmd){
   aurora_puts("MANAGED USED FREE (KiB)\n");print_number(memory.managed_kib);aurora_puts(" ");
   print_number(memory.managed_kib-memory.free_kib);aurora_puts(" ");print_number(memory.free_kib);aurora_puts("\n");return;
  }
- if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
@@ -165,7 +166,21 @@ static void run(char*cmd){
  if(starts(cmd,"rm ")){if(aurora_unlink(cmd+3)<0)aurora_puts("rm failed\n");return;}
  if(starts(cmd,"rmdir ")){if(aurora_rmdir(cmd+6)<0)aurora_puts("rmdir failed\n");return;}
  if(starts(cmd,"write ")){char*p=cmd+6;while(*p&&*p!=' ')p++;if(!*p){aurora_puts("usage: write <file> <text>\n");return;}*p++=0;if(aurora_write_file(cmd+6,p,aurora_strlen(p))<0)aurora_puts("write failed\n");return;}
- if(same(cmd,"exec")||starts(cmd,"exec ")||same(cmd,"run")||starts(cmd,"run ")){int background=cmd[0]=='r';char*p=cmd+(background?3:4);while(*p==' ')p++;if(!*p){aurora_puts(background?"usage: run <program> [args]\n":"usage: exec <program> [args]\n");return;}char*a=p;while(*a&&*a!=' ')a++;if(*a){*a++=0;while(*a==' ')a++;}else a=0;int pid=aurora_spawn(p,a);if(pid<0){aurora_puts(pid==AURORA_SPAWN_PROCESS_LIMIT?"start: process limit reached; use ps, wait, or kill\n":"start failed\n");return;}if(background){aurora_puts("Started PID ");print_number((uint32_t)pid);aurora_puts("\n");return;}int status=0,result=aurora_wait_until_exit(pid,&status);if(result<0)aurora_puts("exec: wait failed\n");else if(status!=0){aurora_puts("exec: exit status ");print_number((uint32_t)status);aurora_puts("\n");}return;}
+ if(same(cmd,"exec")||starts(cmd,"exec ")||same(cmd,"run")||starts(cmd,"run ")){
+  int background=cmd[0]=='r';aurora_exec_args_t args;
+  if(!aurora_exec_arguments(cmd+(background?3:4),!background,&args)){aurora_puts(background?"usage: run <program> [args]\n":"usage: exec [-t milliseconds 1..60000] <program> [args]\n");return;}
+  int pid=aurora_spawn(args.program,args.args);
+  if(pid<0){aurora_puts(pid==AURORA_SPAWN_PROCESS_LIMIT?"start: process limit reached; use ps, wait, or kill\n":"start failed\n");return;}
+  if(background){aurora_puts("Started PID ");print_number((uint32_t)pid);aurora_puts("\n");return;}
+  int status=0,result=args.timeout_ms?aurora_wait_timeout(pid,&status,args.timeout_ms):aurora_wait_until_exit(pid,&status);
+  if(result==0){
+   int killed=aurora_kill((uint32_t)pid);result=aurora_wait_until_exit(pid,&status);
+   if(killed==0)aurora_puts("exec: timeout; child terminated\n");
+  }
+  if(result<0)aurora_puts("exec: wait failed\n");
+  else if(status!=0){aurora_puts("exec: exit status ");print_number((uint32_t)status);aurora_puts("\n");}
+  return;
+ }
  if(cmd[0])aurora_puts("unknown command; type help\n");
 }
 static int editor_move(uint32_t target){
