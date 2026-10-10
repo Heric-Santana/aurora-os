@@ -9,6 +9,7 @@
 #include <taillines.h>
 #include <filecompare.h>
 #include <filechecksum.h>
+#include <waitargs.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -124,7 +125,7 @@ static void run(char*cmd){
   aurora_puts("MANAGED USED FREE (KiB)\n");print_number(memory.managed_kib);aurora_puts(" ");
   print_number(memory.managed_kib-memory.free_kib);aurora_puts(" ");print_number(memory.free_kib);aurora_puts("\n");return;
  }
- if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
@@ -140,7 +141,7 @@ static void run(char*cmd){
  }
  if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
- if(same(cmd,"wait")||starts(cmd,"wait ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: wait <pid>\n");return;}int status=0,r=aurora_wait(pid,&status);if(r<0)aurora_puts("wait: unavailable or not your child\n");else if(!r)aurora_puts("process still running\n");else{aurora_puts("exit status: ");print_number((uint32_t)status);aurora_puts("\n");}return;}
+ if(same(cmd,"wait")||starts(cmd,"wait ")){uint32_t pid,timeout;if(!aurora_wait_arguments(cmd+4,&pid,&timeout)){aurora_puts("usage: wait <pid> [milliseconds 0..60000]\n");return;}int status=0,r=aurora_wait_timeout((int)pid,&status,timeout);if(r<0)aurora_puts("wait: unavailable or not your child\n");else if(!r)aurora_puts(timeout?"wait: timeout; process still running\n":"process still running\n");else{aurora_puts("exit status: ");print_number((uint32_t)status);aurora_puts("\n");}return;}
  if(same(cmd,"pwd")){char p[128];if(aurora_getcwd(p,sizeof(p))<0)aurora_puts("pwd failed\n");else{aurora_puts(p);aurora_puts("\n");}return;}
  if(starts(cmd,"echo ")){aurora_puts(cmd+5);aurora_puts("\n");return;}
  if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
@@ -164,7 +165,7 @@ static void run(char*cmd){
  if(starts(cmd,"rm ")){if(aurora_unlink(cmd+3)<0)aurora_puts("rm failed\n");return;}
  if(starts(cmd,"rmdir ")){if(aurora_rmdir(cmd+6)<0)aurora_puts("rmdir failed\n");return;}
  if(starts(cmd,"write ")){char*p=cmd+6;while(*p&&*p!=' ')p++;if(!*p){aurora_puts("usage: write <file> <text>\n");return;}*p++=0;if(aurora_write_file(cmd+6,p,aurora_strlen(p))<0)aurora_puts("write failed\n");return;}
- if(same(cmd,"exec")||starts(cmd,"exec ")||same(cmd,"run")||starts(cmd,"run ")){int background=cmd[0]=='r';char*p=cmd+(background?3:4);while(*p==' ')p++;if(!*p){aurora_puts(background?"usage: run <program> [args]\n":"usage: exec <program> [args]\n");return;}char*a=p;while(*a&&*a!=' ')a++;if(*a){*a++=0;while(*a==' ')a++;}else a=0;int pid=aurora_spawn(p,a);if(pid<0){aurora_puts(pid==AURORA_SPAWN_PROCESS_LIMIT?"start: process limit reached; use ps, wait, or kill\n":"start failed\n");return;}if(background){aurora_puts("Started PID ");print_number((uint32_t)pid);aurora_puts("\n");return;}int status=0,result=aurora_wait_until_exit(pid,&status);if(result<0)aurora_puts("exec: wait failed\n");else if(status!=0)aurora_puts("exec: program failed\n");return;}
+ if(same(cmd,"exec")||starts(cmd,"exec ")||same(cmd,"run")||starts(cmd,"run ")){int background=cmd[0]=='r';char*p=cmd+(background?3:4);while(*p==' ')p++;if(!*p){aurora_puts(background?"usage: run <program> [args]\n":"usage: exec <program> [args]\n");return;}char*a=p;while(*a&&*a!=' ')a++;if(*a){*a++=0;while(*a==' ')a++;}else a=0;int pid=aurora_spawn(p,a);if(pid<0){aurora_puts(pid==AURORA_SPAWN_PROCESS_LIMIT?"start: process limit reached; use ps, wait, or kill\n":"start failed\n");return;}if(background){aurora_puts("Started PID ");print_number((uint32_t)pid);aurora_puts("\n");return;}int status=0,result=aurora_wait_until_exit(pid,&status);if(result<0)aurora_puts("exec: wait failed\n");else if(status!=0){aurora_puts("exec: exit status ");print_number((uint32_t)status);aurora_puts("\n");}return;}
  if(cmd[0])aurora_puts("unknown command; type help\n");
 }
 static int editor_move(uint32_t target){

@@ -114,6 +114,8 @@ jobs:
           build/completion-test
           gcc -O2 -Wall -Wextra -Iuserland/include tests/lineedit.c -o build/lineedit-test
           build/lineedit-test
+          gcc -O2 -Wall -Wextra -Werror tests/wait-arguments.c -o build/wait-arguments-test
+          build/wait-arguments-test
 
       - name: Test streaming line word and byte counts
         run: |
