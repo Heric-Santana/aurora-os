@@ -1,4 +1,5 @@
 #include "../fs/fat.c"
+#include <string.h>
 static uint8_t disk[64][512];
 static int fail_read=-1,fail_write=-1;
 int ata_read_sector(uint32_t lba,void*buffer){
@@ -9,7 +10,8 @@ int ata_write_sector(uint32_t lba,const void*buffer){
  if((int)lba==fail_write){fail_write=-1;return 0;}
  if(lba>=64)return 0;for(uint32_t i=0;i<512;i++)disk[lba][i]=((const uint8_t*)buffer)[i];return 1;
 }
-void serial_write(const char*s){(void)s;}
+static const char*copy_failure;
+void serial_write(const char*s){if(strstr(s,"FAILED")||strstr(s,"INVALID"))copy_failure=s;}
 void terminal_write(const char*s){(void)s;}
 void terminal_putc(char c){(void)c;}
 static void set_fat(uint16_t cl,uint16_t next){disk[1][cl*2]=(uint8_t)next;disk[1][cl*2+1]=(uint8_t)(next>>8);}
@@ -46,10 +48,13 @@ int main(void){
  if(fat_copy_file("/SRC.BIN","/./SRC.BIN")||!copied(32))return 2;
  uint32_t before=used();fail_write=6;
  if(fat_copy_file("/SRC.BIN","/DST.BIN")||used()!=before||!copied(32))return 3;
+ if(!copy_failure||strcmp(copy_failure,"AURORA_FAT_COPY_ALLOC_FAILED\n"))return 34;
  fail_read=3;
  if(fat_copy_file("/SRC.BIN","/DST.BIN")||used()!=before||!copied(32))return 4;
+ if(!copy_failure||strcmp(copy_failure,"AURORA_FAT_COPY_READ_FAILED\n"))return 35;
  fail_write=2;
  if(fat_copy_file("/SRC.BIN","/DST.BIN")||used()!=before||!copied(32))return 5;
+ if(!copy_failure||strcmp(copy_failure,"AURORA_FAT_COPY_PUBLISH_FAILED\n"))return 36;
  if(!fat_copy_file("/SRC.BIN","/NEW.BIN")||!copied(96))return 6;
  if(!fat_copy_file("/EMPTY.BIN","/DST.BIN")||rd32(disk[2]+32+28)||rd16(disk[2]+32+26))return 7;
  if(fat_copy_file("/MISSING.BIN","/DST.BIN")||rd32(disk[2]+32+28))return 8;

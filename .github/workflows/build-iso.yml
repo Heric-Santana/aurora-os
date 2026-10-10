@@ -289,6 +289,8 @@ jobs:
             "AURORA_SYSCALL_CONSOLE_WRITE_OK|h e x d u m p spc b i n dot d a t" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c o p y c h k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash r e a d c h k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f" \
             "AURORA_RING3_OK|e x e c spc slash b i n slash c w d c h e c k dot e l f spc p a t h s" \
             "AURORA_SYSCALL_READDIR_OK|l s" \

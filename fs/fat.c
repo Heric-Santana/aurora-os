@@ -203,22 +203,29 @@ int fat_copy_file(const char*source,const char*destination){
  uint32_t size=rd32(se+28),left=size,cluster_bytes=(uint32_t)spc*512u;
  if(size&&(size-1u)/cluster_bytes+1u>cluster_count)return 0;
  uint16_t source_cluster=rd16(se+26),first=0,last=0;
+ const char*failure="AURORA_FAT_COPY_CHAIN_INVALID\n";
  while(left){
+  failure="AURORA_FAT_COPY_CHAIN_INVALID\n";
   if(source_cluster<2u||source_cluster>=0xFFF0u||source_cluster>=cluster_count+2u)goto fail;
+  failure="AURORA_FAT_COPY_ALLOC_FAILED\n";
   uint16_t cluster=alloc_cluster();if(!cluster)goto fail;
   if(!first)first=cluster;
+  failure="AURORA_FAT_COPY_LINK_FAILED\n";
   if(last&&!fat_set(last,cluster)){fat_set(cluster,0);goto fail;}
   last=cluster;
   for(uint32_t q=0;q<spc&&left;q++){
+   failure="AURORA_FAT_COPY_READ_FAILED\n";
    if(!ata_read_sector(clba(source_cluster)+q,sector))goto fail;
    uint32_t take=left>512u?512u:left;
    for(uint32_t i=take;i<512u;i++)sector[i]=0;
+   failure="AURORA_FAT_COPY_WRITE_FAILED\n";
    if(!ata_write_sector(clba(cluster)+q,sector))goto fail;
    left-=take;
   }
   if(left)source_cluster=next_cluster(source_cluster);
  }
  /* Publish the new chain only after every sector has been copied. */
+ failure="AURORA_FAT_COPY_PUBLISH_FAILED\n";
  if(exists==1){
   if(!ata_read_sector(dl,sector))goto fail;
   sector[doff+26]=(uint8_t)first;sector[doff+27]=(uint8_t)(first>>8);
@@ -228,6 +235,7 @@ int fat_copy_file(const char*source,const char*destination){
  }else if(!create_at(dd,dn,0x20,first,size))goto fail;
  serial_write("AURORA_FAT_COPY_OK\n");return 1;
 fail:
+ serial_write(failure);
  if(first)free_chain(first);
  serial_write("AURORA_FAT_COPY_CLEANUP_OK\n");return 0;
 }
