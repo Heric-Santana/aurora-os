@@ -7,6 +7,7 @@
 #include <filecounts.h>
 #include <headlines.h>
 #include <taillines.h>
+#include <filecompare.h>
 static aurora_editor_t editor;
 static int running=1;
 static aurora_history_t history;
@@ -97,6 +98,16 @@ static void tail(const char*path,uint32_t wanted){
  read_error:aurora_puts("tail: read failed\n");
  done:aurora_close(fd);if(last!='\n')aurora_puts("\n");
 }
+static int32_t compare_read(void*ctx,uint8_t*data,uint32_t count){return aurora_read(*(int*)ctx,data,count);}
+static void cmp(const char*a,const char*b){
+ int left=aurora_open(a);if(left<0){aurora_puts("cmp: cannot open first file\n");return;}
+ int right=aurora_open(b);if(right<0){aurora_close(left);aurora_puts("cmp: cannot open second file\n");return;}
+ uint32_t offset;int result=filecompare_stream(compare_read,&left,&right,&offset);
+ aurora_close(left);aurora_close(right);
+ if(result<0)aurora_puts("cmp: read failed\n");
+ else if(!result)aurora_puts("files are identical\n");
+ else{aurora_puts("files differ at byte offset ");print_number(offset);aurora_puts("\n");}
+}
 static void run(char*cmd){
  if(same(cmd,"exit")){running=0;return;}
  if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input; Ctrl+A/E move to start/end; Ctrl+L redraws.\n");return;}
@@ -105,7 +116,14 @@ static void run(char*cmd){
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
  if(starts(cmd,"stat ")){const char*p=cmd+5;while(*p==' ')p++;aurora_file_info_t info;if(!*p||aurora_stat(p,&info)<0){aurora_puts("stat: unavailable\n");return;}aurora_puts(info.type==2?"directory":"file");aurora_puts(" size: ");print_number(info.size);aurora_puts(" bytes\n");return;}
- if(same(cmd,"cp")||starts(cmd,"cp ")){char*p=cmd+2;while(*p==' ')p++;char*d=p;while(*d&&*d!=' ')d++;if(!*p||!*d){aurora_puts("usage: cp <source> <destination>\n");return;}*d++=0;while(*d==' ')d++;char*end=d;while(*end&&*end!=' ')end++;if(*end){*end++=0;while(*end==' ')end++;}if(!*d||*end){aurora_puts("usage: cp <source> <destination>\n");return;}if(aurora_copy(p,d)<0)aurora_puts("cp failed\n");else aurora_puts("file copied\n");return;}
+ if(same(cmd,"cp")||starts(cmd,"cp ")||same(cmd,"cmp")||starts(cmd,"cmp ")){
+  int compare=cmd[1]=='m';const char*usage=compare?"usage: cmp <first> <second>\n":"usage: cp <source> <destination>\n";
+  char*p=cmd+(compare?3:2);while(*p==' ')p++;char*d=p;while(*d&&*d!=' ')d++;
+  if(!*p||!*d){aurora_puts(usage);return;}*d++=0;while(*d==' ')d++;
+  char*end=d;while(*end&&*end!=' ')end++;if(*end){*end++=0;while(*end==' ')end++;}
+  if(!*d||*end){aurora_puts(usage);return;}
+  if(compare)cmp(p,d);else if(aurora_copy(p,d)<0)aurora_puts("cp failed\n");else aurora_puts("file copied\n");return;
+ }
  if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
  if(same(cmd,"wait")||starts(cmd,"wait ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: wait <pid>\n");return;}int status=0,r=aurora_wait(pid,&status);if(r<0)aurora_puts("wait: unavailable or not your child\n");else if(!r)aurora_puts("process still running\n");else{aurora_puts("exit status: ");print_number((uint32_t)status);aurora_puts("\n");}return;}
