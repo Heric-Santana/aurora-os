@@ -3,7 +3,7 @@
 #include <lineedit.h>
 static const char*const aurora_commands[]={
  "help","echo","ls","pwd","cd","cat","more","hexdump","touch","mkdir",
- "write","rm","rmdir","exec","run","ps","kill","wait","stat","cp",
+ "write","rm","rmdir","exec","run","fg","ps","kill","wait","stat","cp",
  "uptime","sleep","history","clear","exit","wc","head","tail","cmp","crc32","free"
 };
 #define AURORA_COMMAND_COUNT (sizeof(aurora_commands)/sizeof(aurora_commands[0]))

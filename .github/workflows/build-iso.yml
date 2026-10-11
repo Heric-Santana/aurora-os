@@ -345,6 +345,29 @@ jobs:
           for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
           test "$now" -gt "$before"
           echo "Aurora foreground interruption and shell recovery passed."
+          # Foreground the latest background child; interrupt it and reap its status.
+          spawned=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)
+          killed=$(grep -c AURORA_SYSCALL_KILL_OK build/qemu-serial.log || true)
+          waited=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)
+          for key in r u n spc slash b i n slash p r o c c h k dot e l f spc c h i l d ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true); [ "$now" -gt "$spawned" ] && break; sleep 0.2; done
+          test "$now" -gt "$spawned"
+          for key in f g ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
+          printf "sendkey ctrl-c\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+          sleep 0.2
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true); [ "$now" -gt "$waited" ] && break; sleep 0.2; done
+          test "$now" -gt "$waited"
+          test "$(grep -c AURORA_SYSCALL_KILL_OK build/qemu-serial.log || true)" -gt "$killed"
+          # A completed background child still has its exit status collected by fg.
+          spawned=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)
+          waited=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)
+          for key in r u n spc slash b i n slash p r o c c h k dot e l f spc d o n e ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true); [ "$now" -gt "$spawned" ] && break; sleep 0.2; done
+          test "$now" -gt "$spawned"
+          for key in f g ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true); [ "$now" -gt "$waited" ] && break; sleep 0.2; done
+          test "$now" -gt "$waited"
+          echo "Aurora background foregrounding and exit collection passed."
           # Exercise modifiers on the real PS/2 input path and persist the text.
           for keys in "w r i t e spc slash c a p s dot t x t spc caps_lock r i n g caps_lock" "w r i t e spc slash s h i f t dot t x t spc shift-1 shift-a"; do
             before=$(grep -c AURORA_SYSCALL_FILE_WRITE_OK build/qemu-serial.log || true)

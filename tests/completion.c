@@ -21,5 +21,9 @@ int main(void){
  if(line_complete(&e)||memcmp(&e,&before,sizeof(e)))return 11;
  e.length=126;e.text[126]=0;
  if(line_complete(&e)!=1||e.length!=127||e.text[127]||e.cursor!=3||e.text[3]!=' ')return 12;
+ int found=0;for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++)if(!strcmp(aurora_commands[i],"fg"))found=1;
+ if(!found)return 13;
+ e=input("f",1);if(line_complete(&e)||strcmp(e.text,"f"))return 14;
+ e=input("fr",2);if(line_complete(&e)!=2||strcmp(e.text,"free"))return 15;
  return 0;
 }
