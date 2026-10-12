@@ -14,10 +14,15 @@ static uint32_t pointer_cell;
 static uint16_t pointer_saved;
 static int pointer_active,pointer_drawn;
 static void pointer_hide(void){if(pointer_drawn){VGA[pointer_cell]=pointer_saved;pointer_drawn=0;}}
-static void pointer_show(void){if(pointer_active&&!pointer_drawn){pointer_saved=VGA[pointer_cell];VGA[pointer_cell]=(pointer_saved&0xFFu)|0x2F00u;pointer_drawn=1;}}
+static void pointer_show(void){if(pointer_active&&!pointer_drawn){pointer_saved=VGA[pointer_cell];VGA[pointer_cell]=(pointer_saved&0xFFu)|((pointer_saved&0x7000u)==0x2000u?0x7F00u:0x2F00u);pointer_drawn=1;}}
 int terminal_pointer(uint32_t column,uint32_t line,uint32_t enabled){
     if(column>=80u||line>=25u||enabled>1u)return 0;
     pointer_hide();pointer_cell=line*80u+column;pointer_active=(int)enabled;pointer_show();return 1;
+}
+int terminal_draw(uint32_t column,uint32_t line,uint32_t attribute,const char*text,uint32_t count){
+    if(column>=80u||line>=25u||attribute>0x7Fu||count>80u-column||(!text&&count))return 0;
+    for(uint32_t i=0;i<count;i++)if((uint8_t)text[i]<32u||(uint8_t)text[i]>126u)return 0;
+    pointer_hide();for(uint32_t i=0;i<count;i++)VGA[line*80u+column+i]=((uint16_t)attribute<<8)|(uint8_t)text[i];pointer_show();return 1;
 }
 void terminal_set_color(uint8_t attribute){color=attribute;}
 static uint16_t cursor_position=0xFFFFu;

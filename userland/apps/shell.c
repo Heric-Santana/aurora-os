@@ -12,6 +12,7 @@
 #include <waitargs.h>
 #include <execargs.h>
 #include <pointer.h>
+#include <desktop.h>
 static aurora_editor_t editor;
 static int running=1;
 static uint32_t background_pid;
@@ -48,6 +49,63 @@ static void mouse_monitor(void){
   if(aurora_yield()<0)break;
  }
  aurora_console_pointer(0,0,0);
+}
+static void desktop_number(uint32_t row,const char*label,uint32_t value){
+ char number[11],line[58];uint32_t used=0,n=0;
+ while(label[used]&&used<45u){line[used]=label[used];used++;}
+ do{number[n++]=(char)('0'+value%10u);value/=10u;}while(value);
+ while(n)line[used++]=number[--n];
+ line[used]=0;aurora_console_draw(23,row,15,line);
+}
+static void desktop_panel(int selected){
+ char blank[81];for(uint32_t i=0;i<80;i++)blank[i]=' ';blank[80]=0;
+ for(uint32_t row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
+ aurora_console_draw(2,0,0x2F,"AURORA OS   /   Workspace");
+ aurora_console_draw(2,3,10,"Applications");
+ aurora_console_draw(2,5,0x2F,"   Terminal     ");
+ aurora_console_draw(2,8,selected==DESKTOP_FILES?0x2F:15,"   Files        ");
+ aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
+ aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
+ if(selected==DESKTOP_FILES){
+  aurora_console_draw(23,3,10,"Files  /docs");char listing[1024];int n=aurora_readdir("/docs",listing,sizeof(listing)-1u);
+  if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
+  listing[n]=0;uint32_t row=6,pos=0;
+  while(pos<(uint32_t)n&&row<23u){char line[57];uint32_t used=0;
+   while(pos<(uint32_t)n&&listing[pos]!='\n'){char ch=listing[pos++];if(used<56u)line[used++]=ch>=32&&ch<=126?ch:' ';}
+   if(pos<(uint32_t)n)pos++;
+   line[used]=0;aurora_console_draw(23,row++,15,line);
+  }
+ }else if(selected==DESKTOP_SYSTEM){
+  aurora_console_draw(23,3,10,"System");aurora_memory_info_t memory;aurora_clock_t clock;aurora_process_t processes[8];
+  if(aurora_memory_info(&memory)==0){desktop_number(6,"Managed memory (KiB): ",memory.managed_kib);desktop_number(8,"Free memory (KiB): ",memory.free_kib);}
+  int count=aurora_process_list(processes,8);if(count>=0)desktop_number(10,"Processes: ",(uint32_t)count);
+  if(aurora_clock(&clock)==0&&clock.frequency)desktop_number(12,"Uptime (seconds): ",clock.ticks/clock.frequency);
+ }else{
+  aurora_console_draw(23,3,10,"Welcome to Aurora");
+  aurora_console_draw(23,6,15,"Select an application with the mouse.");
+  aurora_console_draw(23,8,7,"Keyboard shortcuts: 1, 2, 3.");
+  aurora_console_draw(23,10,7,"This workspace uses the current text display.");
+ }
+}
+static void desktop(void){
+ int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};
+ aurora_console_clear();desktop_panel(0);aurora_console_move(1998);
+ if(mouse)aurora_console_pointer(40,12,1);
+ for(;;){
+  int action=0;char ch;int input=aurora_console_read(&ch);
+  if(input<0||(input>0&&ch==AURORA_CTRL_C))break;
+  if(input>0&&ch>='1'&&ch<='3')action=ch-'0';
+  if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
+   if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
+    int clicked=desktop_click(buttons,event.buttons,column,row);buttons=event.buttons;if(clicked)action=clicked;
+    aurora_console_pointer(column,row,1);
+   }
+  }
+  if(action==DESKTOP_TERMINAL)break;
+  if(action)desktop_panel(action);
+  if(aurora_yield()<0)break;
+ }
+ aurora_console_pointer(0,0,0);aurora_console_clear();welcome();
 }
 static void child_jobs(int collect){
  aurora_process_t processes[8];int own=aurora_getpid(),count=aurora_process_list(processes,8);
@@ -223,6 +281,7 @@ static void run(char*cmd){
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
  if(same(cmd,"jobs")){child_jobs(0);return;}
  if(same(cmd,"mouse")){mouse_monitor();return;}
+ if(same(cmd,"desktop")){desktop();return;}
  if(same(cmd,"wait all")){child_jobs(1);return;}
  if(same(cmd,"fg")||starts(cmd,"fg ")){
   uint32_t pid=background_pid;const char*p=cmd+2;while(*p==' ')p++;

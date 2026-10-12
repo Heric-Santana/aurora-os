@@ -55,5 +55,11 @@ int main(void){
  if(screen[3]!=0x0F30u)return 30;
  terminal_clear();terminal_pointer(2,0,1);terminal_write_hex(0x1234);terminal_write_dec(0);terminal_pointer(0,0,0);
  if(screen[2]!=0x0F30u||screen[6]!=0x0F31u||screen[10]!=0x0F30u)return 31;
+ terminal_clear();terminal_write("AB");terminal_pointer(0,0,1);
+ if(!terminal_draw(0,0,0x1F,"Z",1)||screen[0]!=0x2F5Au||hardware_cursor()!=2u)return 32;
+ terminal_pointer(1,0,1);if(screen[0]!=0x1F5Au||screen[1]!=0x2F42u)return 33;
+ if(terminal_draw(79,24,15,"XY",2)||terminal_draw(0,0,0x80,"X",1)||terminal_draw(0,0,15,"\n",1)||terminal_draw(0,0,15,0,1))return 34;
+ if(!terminal_draw(79,24,15,"Q",1)||screen[1999]!=0x0F51u||hardware_cursor()!=2u)return 35;
+ terminal_pointer(0,0,0);if(screen[1]!=0x0F42u)return 36;
  return 0;
 }
