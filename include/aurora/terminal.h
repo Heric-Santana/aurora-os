@@ -3,6 +3,7 @@
 #include <stdint.h>
 void terminal_init(void);
 void terminal_set_color(uint8_t attribute);
+int terminal_pointer(uint32_t column,uint32_t line,uint32_t enabled);
 void terminal_clear(void);
 void terminal_putc(char c);
 void terminal_backspace(void);

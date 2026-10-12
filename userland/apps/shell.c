@@ -11,6 +11,7 @@
 #include <filechecksum.h>
 #include <waitargs.h>
 #include <execargs.h>
+#include <pointer.h>
 static aurora_editor_t editor;
 static int running=1;
 static uint32_t background_pid;
@@ -31,6 +32,8 @@ static void mouse_monitor(void){
  if(aurora_mouse_available()!=1){aurora_puts("PS/2 mouse unavailable\n");return;}
  if(aurora_mouse_read(0)!=-1||aurora_mouse_read((aurora_mouse_event_t*)0x50000000u)!=-1){aurora_puts("mouse: input validation failed\n");return;}
  aurora_puts("Move the mouse or press a button. Ctrl+C returns to the shell.\n");
+ aurora_pointer_t pointer={360,200};
+ if(aurora_console_pointer(40,12,1)<0){aurora_puts("mouse: pointer unavailable\n");return;}
  for(;;){
   char ch;int input=aurora_console_read(&ch);if(input<0||(input>0&&ch==AURORA_CTRL_C))break;
   aurora_mouse_event_t event;int result=aurora_mouse_read(&event);
@@ -39,9 +42,12 @@ static void mouse_monitor(void){
    aurora_puts("dx=");if(event.dx<0)aurora_puts("-");print_number(event.dx<0?0u-(uint32_t)event.dx:(uint32_t)event.dx);
    aurora_puts(" dy=");if(event.dy<0)aurora_puts("-");print_number(event.dy<0?0u-(uint32_t)event.dy:(uint32_t)event.dy);
    aurora_puts(" buttons=");print_number(event.buttons);aurora_puts("\n");
+   pointer_move(&pointer,event.dx,event.dy);
+   if(aurora_console_pointer((uint32_t)pointer.x/9u,(uint32_t)pointer.y/16u,1)<0)break;
   }
   if(aurora_yield()<0)break;
  }
+ aurora_console_pointer(0,0,0);
 }
 static void child_jobs(int collect){
  aurora_process_t processes[8];int own=aurora_getpid(),count=aurora_process_list(processes,8);

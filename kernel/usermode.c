@@ -28,7 +28,7 @@ static uint8_t user_write_buffer[USER_FILE_BUFFER];
 static uint32_t console_owner;
 void usermode_close_process_files(uint32_t pid){
  fat_process_release(pid);
- if(console_owner==pid){console_owner=0;keyboard_set_user_console(0);serial_write("AURORA_CONSOLE_OWNER_RELEASED_OK\n");}
+ if(console_owner==pid){terminal_pointer(0,0,0);console_owner=0;keyboard_set_user_console(0);serial_write("AURORA_CONSOLE_OWNER_RELEASED_OK\n");}
  for(uint32_t i=0;i<USER_FD_TOTAL;i++)if(user_fds[i].used&&user_fds[i].owner==pid){
   fat_file_close(&user_fds[i].ref);user_fds[i].used=0;user_fds[i].owner=0;user_fds[i].size=0;user_fds[i].pos=0;
  }
@@ -86,6 +86,7 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
  if(number==11u){
   uint32_t pid=scheduler_current_pid();
   if((arg&&console_owner&&console_owner!=pid)||(!arg&&console_owner!=pid)){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
+  if(!arg)terminal_pointer(0,0,0);
   console_owner=arg?pid:0;keyboard_set_user_console(arg?1:0);
   serial_write("AURORA_SYSCALL_CONSOLE_MODE_OK\n");return 0;
  }
@@ -114,6 +115,11 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   char source[64],destination[64];
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
+ }
+ if(number==30u){
+  if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
+  if(!terminal_pointer(arg,arg2,arg3))return 0xFFFFFFFFu;
+  serial_write("AURORA_CONSOLE_POINTER_OK\n");return 0;
  }
  if(number==29u){
   if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}

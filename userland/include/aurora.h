@@ -60,6 +60,8 @@ typedef struct{int32_t dx,dy;uint32_t buttons;} aurora_mouse_event_t;
 /* Console-owner event stream: 1=event, 0=empty, -1=error; buttons L/R/M=1/2/4. */
 static inline int32_t aurora_mouse_available(void){return aurora_syscall3(29,0,1,0);}
 static inline int32_t aurora_mouse_read(aurora_mouse_event_t*out){return aurora_syscall3(29,(uint32_t)out,0,0);}
+/* Console-owner pointer overlay: column 0..79, row 0..24, enabled 0 or 1. */
+static inline int32_t aurora_console_pointer(uint32_t column,uint32_t row,uint32_t enabled){return aurora_syscall3(30,column,row,enabled);}
 static inline int32_t aurora_console_read(char*ch){return aurora_syscall3(9,(uint32_t)ch,0,0);}
 static inline int32_t aurora_wait(int pid,int*status){return aurora_syscall3(10,(uint32_t)pid,(uint32_t)status,0);}
 static inline int32_t aurora_wait_until_exit(int pid,int*status){int r;while((r=aurora_wait(pid,status))==0){if(aurora_yield()<0)return -1;}return r;}

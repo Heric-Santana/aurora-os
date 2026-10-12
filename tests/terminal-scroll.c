@@ -42,5 +42,18 @@ int main(void){
  if(screen[0]!=0x0A41u||screen[5]!=0x0A61u||hardware_cursor()!=6u)return 21;
  terminal_set_color(0x0Fu);terminal_write(" OS");
  if(screen[6]!=0x0F20u||screen[7]!=0x0F4Fu||screen[0]!=0x0A41u||hardware_cursor()!=9u)return 22;
+ terminal_set_color(0x0F);terminal_clear();terminal_write("AB");
+ if(!terminal_pointer(0,0,1)||screen[0]!=0x2F41u||hardware_cursor()!=2u)return 23;
+ if(terminal_pointer(80,0,1)||terminal_pointer(0,25,1)||terminal_pointer(0,0,2)||screen[0]!=0x2F41u)return 24;
+ if(!terminal_pointer(1,0,1)||screen[0]!=0x0F41u||screen[1]!=0x2F42u)return 25;
+ terminal_write("\rXY");if(screen[0]!=0x0F58u||screen[1]!=0x2F59u)return 26;
+ terminal_pointer(0,0,0);if(screen[1]!=0x0F59u)return 27;
+ terminal_pointer(0,24,1);terminal_move(1920-(int32_t)hardware_cursor());terminal_write("Z\n");
+ if(screen[23*80]!=0x0F5Au||screen[24*80]!=0x2F20u)return 28;
+ terminal_clear();terminal_pointer(0,0,0);if(screen[24*80]!=0x0F20u)return 29;
+ terminal_write_hex(0x1234);terminal_pointer(3,0,1);terminal_write("\r\b");terminal_pointer(0,0,0);
+ if(screen[3]!=0x0F30u)return 30;
+ terminal_clear();terminal_pointer(2,0,1);terminal_write_hex(0x1234);terminal_write_dec(0);terminal_pointer(0,0,0);
+ if(screen[2]!=0x0F30u||screen[6]!=0x0F31u||screen[10]!=0x0F30u)return 31;
  return 0;
 }
