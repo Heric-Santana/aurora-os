@@ -18,6 +18,9 @@ int main(int argc,char**argv){
  if(r!=1||status!=143||aurora_wait(child,&status)>=0)return 6;
  child=aurora_spawn("/BIN/PROCCHK.ELF","done");status=-1;
  if(child<0||aurora_wait_timeout(child,&status,1000u)!=1||status!=23||aurora_wait_timeout(child,&status,0)!=-1)return 9;
+ if(aurora_stop_children()!=0)return 10;
+ child=aurora_spawn("/BIN/PROCCHK.ELF","child");
+ if(child<0||aurora_stop_children()!=1||aurora_wait(child,&status)!=-1||aurora_stop_children()!=0)return 11;
  aurora_syscall3(2,0x41555233u,0,0);return 0;
 }
 

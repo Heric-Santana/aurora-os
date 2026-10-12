@@ -598,10 +598,22 @@ jobs:
           ! grep -q AURORA_KERNEL_PANIC build/qemu-serial.log
           echo "AURORA_RING3_PROCESS_CONTROL_OK"
 
+          # Exit must collect both a completed child and a still-running child.
+          for mode in "c h i l d" "d o n e"; do
+            spawned=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)
+            for key in r u n spc slash b i n slash p r o c c h k dot e l f spc $mode ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true); [ "$now" -gt "$spawned" ] && break; sleep 0.2; done
+            test "$now" -gt "$spawned"
+          done
+          shutdown_kills=$(grep -c AURORA_SYSCALL_KILL_OK build/qemu-serial.log || true)
+          shutdown_waits=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)
           before_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"
           for key in e x i t ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.05; done
           for i in $(seq 1 50); do after_boot_shell_exit="$(grep -c "AURORA_SYSCALL_EXIT_OK" build/qemu-serial.log 2>/dev/null || true)"; [ "$after_boot_shell_exit" -gt "$before_boot_shell_exit" ] && break; sleep 0.2; done
           test "$after_boot_shell_exit" -gt "$before_boot_shell_exit"
+          test "$(grep -c AURORA_SYSCALL_KILL_OK build/qemu-serial.log || true)" -gt "$shutdown_kills"
+          test "$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)" -ge "$((shutdown_waits+2))"
+          echo "Aurora shell exit child cleanup passed."
           # An owner crash must automatically return input to the kernel console.
           before_release="$(grep -c AURORA_CONSOLE_OWNER_RELEASED_OK build/qemu-serial.log || true)"
           for key in e x e c spc slash b i n slash o w n f a u l t dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done

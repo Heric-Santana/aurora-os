@@ -163,14 +163,19 @@ static void checksum(const char*path){
  if(aurora_console_write(out,count)!=(int)count)aurora_puts("crc32: output failed\n");
 }
 static void run(char*cmd){
- if(same(cmd,"exit")){running=0;return;}
+ if(same(cmd,"exit")){
+  int collected=aurora_stop_children();
+  if(collected<0){aurora_puts("exit: child cleanup failed; shell remains open\n");return;}
+  if(collected){aurora_puts("Collected child jobs: ");print_number((uint32_t)collected);aurora_puts("\n");}
+  background_pid=0;running=0;return;
+ }
  if(same(cmd,"free")){
   aurora_memory_info_t memory;
   if(aurora_memory_info(&memory)<0||memory.free_kib>memory.managed_kib){aurora_puts("free: memory information unavailable\n");return;}
   aurora_puts("MANAGED USED FREE (KiB)\n");print_number(memory.managed_kib);aurora_puts(" ");
   print_number(memory.managed_kib-memory.free_kib);aurora_puts(" ");print_number(memory.free_kib);aurora_puts("\n");return;
  }
- if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\njobs lists child jobs; wait all collects completed children without blocking.\nfg [pid]: foreground the latest run child or a specific child.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\nexit stops and collects direct child jobs.\njobs lists child jobs; wait all collects completed children without blocking.\nfg [pid]: foreground the latest run child or a specific child.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}

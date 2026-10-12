@@ -83,6 +83,22 @@ static inline void aurora_exit(uint32_t code){(void)aurora_syscall3(0,code,0,0);
 typedef struct{uint32_t pid,parent,state;} aurora_process_t;
 static inline int32_t aurora_process_list(aurora_process_t*buffer,uint32_t capacity){return aurora_syscall3(18,(uint32_t)buffer,capacity,0);}
 static inline int32_t aurora_kill(uint32_t pid){return aurora_syscall3(19,pid,0,0);}
+/* Stop and collect direct children, discarding their exit statuses.
+ * Returns the number collected, or -1 if cleanup could not complete. */
+static inline int32_t aurora_stop_children(void){
+ aurora_process_t children[8];int own=aurora_getpid(),count=aurora_process_list(children,8),collected=0;
+ if(own<0||count<0)return -1;
+ for(int i=0;i<count;i++)if(children[i].parent==(uint32_t)own){
+  int status=0,result=aurora_wait((int)children[i].pid,&status);
+  if(result==0){
+   (void)aurora_kill(children[i].pid);
+   result=aurora_wait((int)children[i].pid,&status);
+  }
+  if(result!=1)return -1;
+  collected++;
+ }
+ return collected;
+}
 typedef struct{uint32_t size,type;} aurora_file_info_t;
 static inline int32_t aurora_stat(const char*path,aurora_file_info_t*info){return aurora_syscall3(20,(uint32_t)path,(uint32_t)info,0);}
 /* Copies regular files sector by sector; directories and self-copies are rejected. */
