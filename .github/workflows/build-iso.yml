@@ -352,6 +352,13 @@ jobs:
           for key in r u n spc slash b i n slash p r o c c h k dot e l f spc c h i l d ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
           for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true); [ "$now" -gt "$spawned" ] && break; sleep 0.2; done
           test "$now" -gt "$spawned"
+          # Batch collection must return promptly while the child is still running.
+          for key in w a i t spc a l l ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          before=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)
+          for key in p w d ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+          test "$now" -gt "$before"
+          test "$(grep -c AURORA_SYSCALL_KILL_OK build/qemu-serial.log || true)" -eq "$killed"
           for key in f g ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
           printf "sendkey ctrl-c\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
           sleep 0.2
@@ -368,6 +375,22 @@ jobs:
           for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true); [ "$now" -gt "$waited" ] && break; sleep 0.2; done
           test "$now" -gt "$waited"
           echo "Aurora background foregrounding and exit collection passed."
+          # Collect two completed background children in one nonblocking command.
+          waited=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)
+          for launch in 1 2; do
+            spawned=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)
+            for key in r u n spc slash b i n slash p r o c c h k dot e l f spc d o n e ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+            for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true); [ "$now" -gt "$spawned" ] && break; sleep 0.2; done
+            test "$now" -gt "$spawned"
+          done
+          listed=$(grep -c AURORA_SYSCALL_PROCESS_LIST_OK build/qemu-serial.log || true)
+          for key in j o b s ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_PROCESS_LIST_OK build/qemu-serial.log || true); [ "$now" -gt "$listed" ] && break; sleep 0.2; done
+          test "$now" -gt "$listed"
+          for key in w a i t spc a l l ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true); [ "$now" -ge "$((waited+2))" ] && break; sleep 0.2; done
+          test "$now" -ge "$((waited+2))"
+          echo "Aurora child job listing and batch collection passed."
           # Exercise modifiers on the real PS/2 input path and persist the text.
           for keys in "w r i t e spc slash c a p s dot t x t spc caps_lock r i n g caps_lock" "w r i t e spc slash s h i f t dot t x t spc shift-1 shift-a"; do
             before=$(grep -c AURORA_SYSCALL_FILE_WRITE_OK build/qemu-serial.log || true)

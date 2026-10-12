@@ -19,6 +19,27 @@ static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *
 static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return *a==0&&*b==0;}
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
+static void child_jobs(int collect){
+ aurora_process_t processes[8];int own=aurora_getpid(),count=aurora_process_list(processes,8);
+ if(own<0||count<0){aurora_puts("jobs: process snapshot failed\n");return;}
+ uint32_t found=0,pending=0;
+ if(!collect)aurora_puts("PID STATE\n");
+ for(int i=0;i<count;i++)if(processes[i].parent==(uint32_t)own){
+  found++;uint32_t pid=processes[i].pid;
+  if(collect){
+   int status=0,result=aurora_wait((int)pid,&status);
+   if(result==0){pending++;continue;}
+   if(result<0){aurora_puts("wait: child unavailable\n");continue;}
+   if(background_pid==pid)background_pid=0;
+   aurora_puts("Completed PID ");print_number(pid);aurora_puts("; exit status: ");print_number((uint32_t)status);aurora_puts("\n");
+  }else{
+   print_number(pid);aurora_puts(" ");
+   aurora_puts(processes[i].state==4?"completed":processes[i].state==3?"blocked":"running");aurora_puts("\n");
+  }
+ }
+ if(!found)aurora_puts("No child jobs\n");
+ else if(collect){aurora_puts("Running children: ");print_number(pending);aurora_puts("\n");}
+}
 static int foreground_wait(int pid,int*status,uint32_t milliseconds){
  aurora_clock_t start,now;uint32_t duration=0;
  if(milliseconds){
@@ -149,7 +170,7 @@ static void run(char*cmd){
   aurora_puts("MANAGED USED FREE (KiB)\n");print_number(memory.managed_kib);aurora_puts(" ");
   print_number(memory.managed_kib-memory.free_kib);aurora_puts(" ");print_number(memory.free_kib);aurora_puts("\n");return;
  }
- if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\nfg [pid]: foreground the latest run child or a specific child.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
+ if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\njobs lists child jobs; wait all collects completed children without blocking.\nfg [pid]: foreground the latest run child or a specific child.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
@@ -165,6 +186,8 @@ static void run(char*cmd){
  }
  if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
+ if(same(cmd,"jobs")){child_jobs(0);return;}
+ if(same(cmd,"wait all")){child_jobs(1);return;}
  if(same(cmd,"fg")||starts(cmd,"fg ")){
   uint32_t pid=background_pid;const char*p=cmd+2;while(*p==' ')p++;
   if(*p&&!parse_pid(p,&pid)){aurora_puts("usage: fg [pid]\n");return;}
@@ -175,7 +198,7 @@ static void run(char*cmd){
   if(background_pid==pid)background_pid=0;
   return;
  }
- if(same(cmd,"wait")||starts(cmd,"wait ")){uint32_t pid,timeout;if(!aurora_wait_arguments(cmd+4,&pid,&timeout)){aurora_puts("usage: wait <pid> [milliseconds 0..60000]\n");return;}int status=0,r=aurora_wait_timeout((int)pid,&status,timeout);if(r<0)aurora_puts("wait: unavailable or not your child\n");else if(!r)aurora_puts(timeout?"wait: timeout; process still running\n":"process still running\n");else{aurora_puts("exit status: ");print_number((uint32_t)status);aurora_puts("\n");}return;}
+ if(same(cmd,"wait")||starts(cmd,"wait ")){uint32_t pid,timeout;if(!aurora_wait_arguments(cmd+4,&pid,&timeout)){aurora_puts("usage: wait <pid> [milliseconds 0..60000]\n");return;}int status=0,r=aurora_wait_timeout((int)pid,&status,timeout);if(r<0)aurora_puts("wait: unavailable or not your child\n");else if(!r)aurora_puts(timeout?"wait: timeout; process still running\n":"process still running\n");else{if(background_pid==pid)background_pid=0;aurora_puts("exit status: ");print_number((uint32_t)status);aurora_puts("\n");}return;}
  if(same(cmd,"pwd")){char p[128];if(aurora_getcwd(p,sizeof(p))<0)aurora_puts("pwd failed\n");else{aurora_puts(p);aurora_puts("\n");}return;}
  if(starts(cmd,"echo ")){aurora_puts(cmd+5);aurora_puts("\n");return;}
  if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}

@@ -25,5 +25,6 @@ int main(void){
  if(!found)return 13;
  e=input("f",1);if(line_complete(&e)||strcmp(e.text,"f"))return 14;
  e=input("fr",2);if(line_complete(&e)!=2||strcmp(e.text,"free"))return 15;
+ e=input("jo",2);if(line_complete(&e)!=2||strcmp(e.text,"jobs"))return 16;
  return 0;
 }
