@@ -5,6 +5,7 @@
 #include <aurora/serial.h>
 #include <aurora/interrupts.h>
 #include <aurora/keyboard.h>
+#include <aurora/mouse.h>
 #include <aurora/shell.h>
 #include <aurora/system.h>
 #include <aurora/pmm.h>
@@ -30,7 +31,7 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  heap_init();
  bootdisk_init(multiboot_info);
  if(bootdisk_present())terminal_write("Embedded FAT16 disk: changes are temporary until reboot.\n");
- pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();scheduler_init();shell_init();
+ pci_scan();ata_init();keyboard_init();mouse_init();pit_init(100);interrupts_init();scheduler_init();shell_init();
  serial_write("AURORA_BOOT_OK\n");
  usermode_self_test();
  /* The kernel shell remains available as a recovery console, but normal boot

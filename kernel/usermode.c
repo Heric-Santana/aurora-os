@@ -5,6 +5,7 @@
 #include <aurora/usermode.h>
 #include <aurora/scheduler.h>
 #include <aurora/terminal.h>
+#include <aurora/mouse.h>
 #include <aurora/fat.h>
 #include <aurora/elf.h>
 #include <aurora/keyboard.h>
@@ -113,6 +114,14 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   char source[64],destination[64];
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
+ }
+ if(number==29u){
+  if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
+  if(arg2==1u)return (uint32_t)mouse_present();
+  if(arg2||!user_range_ok(arg,sizeof(mouse_event_t),1))return 0xFFFFFFFFu;
+  mouse_event_t event;if(!mouse_peek(&event))return 0;
+  if(!copy_to_user(arg,&event,sizeof(event)))return 0xFFFFFFFFu;
+  mouse_consume();serial_write("AURORA_SYSCALL_MOUSE_READ_OK\n");return 1;
  }
  if(number==28u){
   if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}

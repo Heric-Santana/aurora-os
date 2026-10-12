@@ -102,6 +102,10 @@ jobs:
           build/history-test
           gcc -O2 -Wall -Wextra -Iinclude tests/keydecode.c -o build/keydecode-test
           build/keydecode-test
+          gcc -O2 -Wall -Wextra -Werror -Iinclude tests/mouse-decode.c -o build/mouse-decode-test
+          build/mouse-decode-test
+          gcc -O2 -Wall -Wextra -Werror -Iinclude tests/mouse-queue.c -o build/mouse-queue-test
+          build/mouse-queue-test
 
       - name: Test ATA transfer and cache flush ordering
         run: |
@@ -201,7 +205,7 @@ jobs:
           open('build/BADENTRY.ELF','wb').write(badentry+ph+bytes(256-len(eh)-len(ph))+payload)
           # A child must not acquire, read, or release its parent's console.
           console_probe=bytearray();branches=[]
-          for number,arg in [(11,1),(9,base+300),(11,0),(28,10)]:
+          for number,arg in [(11,1),(9,base+300),(11,0),(28,10),(29,base+300)]:
               console_probe+=b'\xb8'+struct.pack('<I',number)+b'\xbb'+struct.pack('<I',arg)+b'\xcd\x80\x83\xf8\xff\x75'
               branches.append(len(console_probe));console_probe+=b'\x00'
           console_probe+=b'\xb8'+struct.pack('<I',2)+b'\xbb'+struct.pack('<I',0x41555233)+b'\xcd\x80'
@@ -337,6 +341,26 @@ jobs:
             for i in $(seq 1 "$polls"); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
             test "$after" -gt "$before"
           done
+          # Mouse input uses IRQ12, a bounded FIFO, and the owned Ring3 console.
+          grep -q AURORA_MOUSE_READY build/qemu-serial.log
+          mouse_before=$(grep -c AURORA_SYSCALL_MOUSE_READ_OK build/qemu-serial.log || true)
+          for key in m o u s e ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.15; done
+          printf "mouse_move 15 -7\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+          for i in $(seq 1 50); do mouse_now=$(grep -c AURORA_SYSCALL_MOUSE_READ_OK build/qemu-serial.log || true); [ "$mouse_now" -gt "$mouse_before" ] && break; sleep 0.2; done
+          test "$mouse_now" -gt "$mouse_before"
+          mouse_before=$mouse_now
+          printf "mouse_button 1\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+          sleep 0.2
+          printf "mouse_button 0\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+          for i in $(seq 1 50); do mouse_now=$(grep -c AURORA_SYSCALL_MOUSE_READ_OK build/qemu-serial.log || true); [ "$mouse_now" -ge "$((mouse_before+2))" ] && break; sleep 0.2; done
+          test "$mouse_now" -ge "$((mouse_before+2))"
+          printf "sendkey ctrl-c\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock
+          sleep 0.2
+          before=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true)
+          for key in p w d ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
+          for i in $(seq 1 50); do now=$(grep -c AURORA_SYSCALL_GETCWD_OK build/qemu-serial.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+          test "$now" -gt "$before"
+          echo "Aurora mouse movement, buttons, and keyboard recovery passed."
           # Interrupt a real foreground infinite loop, then prove the shell resumes.
           spawned=$(grep -c AURORA_SYSCALL_SPAWN_OK build/qemu-serial.log || true)
           killed=$(grep -c AURORA_SYSCALL_KILL_OK build/qemu-serial.log || true)
@@ -573,7 +597,7 @@ jobs:
           for key in e x e c spc slash b i n slash c o n s o l e dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
           for i in $(seq 1 50); do after_console_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_console_wait" -gt "$before_console_wait" ] && break; sleep 0.2; done
           test "$after_console_wait" -gt "$before_console_wait"
-          test "$(grep -c AURORA_CONSOLE_ACCESS_DENIED_OK build/qemu-serial.log)" -ge "$((before_denied+4))"
+          test "$(grep -c AURORA_CONSOLE_ACCESS_DENIED_OK build/qemu-serial.log)" -ge "$((before_denied+5))"
           test "$(grep -c AURORA_RING3_OK build/qemu-serial.log)" -gt "$before_probe"
           # A nested shell must fail cleanly rather than spin while its parent waits.
           before_nested_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"

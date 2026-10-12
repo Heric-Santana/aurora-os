@@ -4,6 +4,7 @@
 #include <aurora/shell.h>
 #include <aurora/serial.h>
 #include <aurora/keydecode.h>
+#include <aurora/mouse.h>
 
 static volatile char queue[128]; static volatile uint32_t qread,qwrite; static volatile int user_console;
 static keyboard_decoder_t decoder;
@@ -36,7 +37,9 @@ void keyboard_init(void){
 int keyboard_read_char(char*out){if(!out||qread==qwrite)return 0;*out=queue[qread];qread=(qread+1u)%128u;return 1;}
 void keyboard_set_user_console(int enabled){user_console=enabled?1:0;if(!user_console)qread=qwrite;}
 void keyboard_handle_irq(void){
- char ch=keyboard_decode(&decoder,inb(0x60));
+ uint8_t status=inb(0x64);if(!(status&1u))return;
+ uint8_t byte=inb(0x60);if(status&0x20u){mouse_receive_byte(byte);return;}
+ char ch=keyboard_decode(&decoder,byte);
  if(ch){
    serial_write("AURORA_KEY_DOWN\n");
    if(user_console){uint32_t n=(qwrite+1u)%128u;if(n!=qread){queue[qwrite]=ch;qwrite=n;}}

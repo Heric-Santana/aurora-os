@@ -27,6 +27,22 @@ static void welcome(void){
 static void prompt(void){aurora_console_color(10);aurora_puts("aurora");aurora_console_color(15);aurora_puts("$ ");}
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
+static void mouse_monitor(void){
+ if(aurora_mouse_available()!=1){aurora_puts("PS/2 mouse unavailable\n");return;}
+ if(aurora_mouse_read(0)!=-1||aurora_mouse_read((aurora_mouse_event_t*)0x50000000u)!=-1){aurora_puts("mouse: input validation failed\n");return;}
+ aurora_puts("Move the mouse or press a button. Ctrl+C returns to the shell.\n");
+ for(;;){
+  char ch;int input=aurora_console_read(&ch);if(input<0||(input>0&&ch==AURORA_CTRL_C))break;
+  aurora_mouse_event_t event;int result=aurora_mouse_read(&event);
+  if(result<0){aurora_puts("mouse: read failed\n");break;}
+  if(result){
+   aurora_puts("dx=");if(event.dx<0)aurora_puts("-");print_number(event.dx<0?0u-(uint32_t)event.dx:(uint32_t)event.dx);
+   aurora_puts(" dy=");if(event.dy<0)aurora_puts("-");print_number(event.dy<0?0u-(uint32_t)event.dy:(uint32_t)event.dy);
+   aurora_puts(" buttons=");print_number(event.buttons);aurora_puts("\n");
+  }
+  if(aurora_yield()<0)break;
+ }
+}
 static void child_jobs(int collect){
  aurora_process_t processes[8];int own=aurora_getpid(),count=aurora_process_list(processes,8);
  if(own<0||count<0){aurora_puts("jobs: process snapshot failed\n");return;}
@@ -200,6 +216,7 @@ static void run(char*cmd){
  if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
  if(same(cmd,"jobs")){child_jobs(0);return;}
+ if(same(cmd,"mouse")){mouse_monitor();return;}
  if(same(cmd,"wait all")){child_jobs(1);return;}
  if(same(cmd,"fg")||starts(cmd,"fg ")){
   uint32_t pid=background_pid;const char*p=cmd+2;while(*p==' ')p++;

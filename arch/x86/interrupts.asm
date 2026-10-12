@@ -3,10 +3,12 @@ section .text
 extern exception_handler
 extern irq0_handler
 extern irq1_handler
+extern irq12_handler
 extern user_yield_handler
 extern usermode_syscall_dispatch
 global irq0_stub
 global irq1_stub
+global irq12_stub
 global syscall_stub
 global user_yield_stub
 %macro ISR_NOERR 1
@@ -92,6 +94,13 @@ irq1_stub:
  pushad
  cld
  call irq1_handler
+ popad
+ iretd
+
+irq12_stub:
+ pushad
+ cld
+ call irq12_handler
  popad
  iretd
 
