@@ -201,7 +201,7 @@ jobs:
           open('build/BADENTRY.ELF','wb').write(badentry+ph+bytes(256-len(eh)-len(ph))+payload)
           # A child must not acquire, read, or release its parent's console.
           console_probe=bytearray();branches=[]
-          for number,arg in [(11,1),(9,base+300),(11,0)]:
+          for number,arg in [(11,1),(9,base+300),(11,0),(28,10)]:
               console_probe+=b'\xb8'+struct.pack('<I',number)+b'\xbb'+struct.pack('<I',arg)+b'\xcd\x80\x83\xf8\xff\x75'
               branches.append(len(console_probe));console_probe+=b'\x00'
           console_probe+=b'\xb8'+struct.pack('<I',2)+b'\xbb'+struct.pack('<I',0x41555233)+b'\xcd\x80'
@@ -573,7 +573,7 @@ jobs:
           for key in e x e c spc slash b i n slash c o n s o l e dot e l f ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
           for i in $(seq 1 50); do after_console_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"; [ "$after_console_wait" -gt "$before_console_wait" ] && break; sleep 0.2; done
           test "$after_console_wait" -gt "$before_console_wait"
-          test "$(grep -c AURORA_CONSOLE_ACCESS_DENIED_OK build/qemu-serial.log)" -ge "$((before_denied+3))"
+          test "$(grep -c AURORA_CONSOLE_ACCESS_DENIED_OK build/qemu-serial.log)" -ge "$((before_denied+4))"
           test "$(grep -c AURORA_RING3_OK build/qemu-serial.log)" -gt "$before_probe"
           # A nested shell must fail cleanly rather than spin while its parent waits.
           before_nested_wait="$(grep -c AURORA_SYSCALL_WAIT_OK build/qemu-serial.log || true)"

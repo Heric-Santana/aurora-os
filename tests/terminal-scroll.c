@@ -38,5 +38,9 @@ int main(void){
  if(!terminal_move(79)||hardware_cursor()!=79u||!terminal_move(1)||hardware_cursor()!=80u)return 18;
  if(!terminal_move(-80)||hardware_cursor()||terminal_move(-1)||terminal_move((int32_t)0x80000000u))return 19;
  if(!terminal_move(1999)||hardware_cursor()!=1999u||terminal_move(1)||hardware_cursor()!=1999u)return 20;
+ terminal_set_color(0x0Au);terminal_clear();terminal_write("Aurora");
+ if(screen[0]!=0x0A41u||screen[5]!=0x0A61u||hardware_cursor()!=6u)return 21;
+ terminal_set_color(0x0Fu);terminal_write(" OS");
+ if(screen[6]!=0x0F20u||screen[7]!=0x0F4Fu||screen[0]!=0x0A41u||hardware_cursor()!=9u)return 22;
  return 0;
 }

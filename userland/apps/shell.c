@@ -17,6 +17,14 @@ static uint32_t background_pid;
 static aurora_history_t history;
 static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
 static int same(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return *a==0&&*b==0;}
+static void welcome(void){
+ aurora_console_color(10);aurora_puts("\n  A U R O R A\n");
+ aurora_console_color(7);aurora_puts("  Aurora OS 0.6-dev  |  Terminal\n\n");
+ aurora_console_color(15);aurora_puts("  Type help to explore. Tab completes commands.\n");
+ aurora_console_color(7);aurora_puts("  Arrow keys edit your line. Ctrl+C stops a foreground program.\n\n");
+ aurora_console_color(15);
+}
+static void prompt(void){aurora_console_color(10);aurora_puts("aurora");aurora_console_color(15);aurora_puts("$ ");}
 static void print_number(uint32_t value){char b[11];uint32_t n=0;do{b[n++]=(char)('0'+value%10u);value/=10u;}while(value);while(n){char ch[2]={b[--n],0};aurora_puts(ch);}}
 static int parse_pid(const char*p,uint32_t*out){uint32_t value=0;while(*p==' ')p++;if(*p<'0'||*p>'9')return 0;while(*p>='0'&&*p<='9'){uint32_t digit=(uint32_t)(*p++-'0');if(value>(0xFFFFFFFFu-digit)/10u)return 0;value=value*10u+digit;}while(*p==' ')p++;if(*p||!value)return 0;*out=value;return 1;}
 static void child_jobs(int collect){
@@ -176,7 +184,7 @@ static void run(char*cmd){
   print_number(memory.managed_kib-memory.free_kib);aurora_puts(" ");print_number(memory.free_kib);aurora_puts("\n");return;
  }
  if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\nexit stops and collects direct child jobs.\njobs lists child jobs; wait all collects completed children without blocking.\nfg [pid]: foreground the latest run child or a specific child.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
- if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");return;}
+ if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");else welcome();return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
@@ -250,17 +258,19 @@ static void editor_suffix(uint32_t start,int deleted){
  aurora_console_move((int32_t)editor.cursor-(int32_t)editor.length-deleted);
 }
 int main(void){
- if(aurora_console_mode(1)<0){aurora_puts("shell: console busy\n");return 1;}aurora_puts("\nAurora Ring3 Shell ready. Type help.\naurora$ ");
+ if(aurora_console_mode(1)<0){aurora_puts("shell: console busy\n");return 1;}
+ if(aurora_console_color(16)>=0)return 1;
+ aurora_console_clear();welcome();prompt();
  while(running){
   char ch;if(aurora_console_read(&ch)<=0){aurora_yield();continue;}
   if(ch=='\n'){
    editor_move(editor.length);aurora_puts("\n");history_push(&history,editor.text);run(editor.text);
-   editor=(aurora_editor_t){0};if(running)aurora_puts("aurora$ ");
+   editor=(aurora_editor_t){0};if(running)prompt();
   }else if(ch==AURORA_CTRL_C){
    editor_move(editor.length);aurora_puts("^C\n");
-   editor=(aurora_editor_t){0};history.browse=0;aurora_puts("aurora$ ");
+   editor=(aurora_editor_t){0};history.browse=0;prompt();
   }else if(ch==AURORA_CTRL_L){
-   if(aurora_console_clear()==0){aurora_puts("aurora$ ");aurora_puts(editor.text);aurora_console_move((int32_t)editor.cursor-(int32_t)editor.length);}
+   if(aurora_console_clear()==0){welcome();prompt();aurora_puts(editor.text);aurora_console_move((int32_t)editor.cursor-(int32_t)editor.length);}
   }else if(ch==AURORA_KEY_UP||ch==AURORA_KEY_DOWN){
    const char*selected=history_move(&history,ch==AURORA_KEY_UP,editor.text);
    if(selected&&editor_move(editor.length)){

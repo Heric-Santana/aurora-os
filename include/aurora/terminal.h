@@ -2,6 +2,7 @@
 #define AURORA_TERMINAL_H
 #include <stdint.h>
 void terminal_init(void);
+void terminal_set_color(uint8_t attribute);
 void terminal_clear(void);
 void terminal_putc(char c);
 void terminal_backspace(void);

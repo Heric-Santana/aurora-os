@@ -114,6 +114,11 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
  }
+ if(number==28u){
+  if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
+  if(arg>15u)return 0xFFFFFFFFu;
+  terminal_set_color((uint8_t)arg);serial_write("AURORA_SYSCALL_CONSOLE_COLOR_OK\n");return 0;
+ }
  if(number==26u){
   if(console_owner!=scheduler_current_pid()||!terminal_move((int32_t)arg))return 0xFFFFFFFFu;
   return 0;

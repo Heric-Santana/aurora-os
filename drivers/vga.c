@@ -10,6 +10,7 @@
 static volatile uint16_t *const VGA=AURORA_VGA_BUFFER;
 static size_t row,col;
 static uint8_t color=0x0F;
+void terminal_set_color(uint8_t attribute){color=attribute;}
 static uint16_t cursor_position=0xFFFFu;
 static void update_cursor(void){
     uint16_t position=(uint16_t)(row*80u+col);

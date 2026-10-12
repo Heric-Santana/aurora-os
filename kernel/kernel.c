@@ -19,7 +19,8 @@
 #define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002
 void kernel_main(uint32_t magic,uint32_t multiboot_info){
  terminal_init();serial_init();gdt_init();
- terminal_write("Aurora OS 0.6-dev\nAurora Kernel / i386\n\n");
+ terminal_set_color(0x0Au);terminal_write("\n  A U R O R A\n");
+ terminal_set_color(0x07u);terminal_write("  Aurora OS 0.6-dev  |  Starting your session\n\n");terminal_set_color(0x0Fu);
  serial_write("AURORA_BOOT_START\nAurora OS 0.6-dev\nAurora Kernel / i386\n");
  if(magic!=MULTIBOOT_BOOTLOADER_MAGIC){terminal_write("PANIC: invalid Multiboot magic\n");serial_write("AURORA_BOOT_FAIL: invalid Multiboot magic\n");for(;;)__asm__ volatile("cli; hlt");}
  terminal_write("Multiboot info: ");terminal_write_hex(multiboot_info);terminal_write("\n");serial_write("AURORA_MULTIBOOT_OK\n");
