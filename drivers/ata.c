@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <aurora/ata.h>
+#include <aurora/bootdisk.h>
 #include <aurora/io.h>
 #include <aurora/terminal.h>
 #include <aurora/serial.h>
@@ -20,6 +21,7 @@ static int wait_busy(void){for(uint32_t i=0;i<ATA_POLL_LIMIT;i++)if(!(inb(STATUS
 static int wait_drq(void){for(uint32_t i=0;i<ATA_POLL_LIMIT;i++){uint8_t s=inb(STATUS);if(s&0x80)continue;if(s&0x21){serial_write("AURORA_ATA_DRQ_ERROR\n");return 0;}if(s&8)return 1;}serial_write("AURORA_ATA_DRQ_TIMEOUT\n");return 0;}
 static int wait_done(void){for(uint32_t i=0;i<ATA_POLL_LIMIT;i++){uint8_t s=inb(STATUS);if(s&0x80)continue;if(s&0x21){serial_write("AURORA_ATA_DONE_ERROR\n");return 0;}if(!(s&8))return 1;}serial_write("AURORA_ATA_DONE_TIMEOUT\n");return 0;}
 int ata_init(void){
+ if(bootdisk_present()){present=1;serial_write("AURORA_EMBEDDED_DISK_READY\n");return 1;}
  present=0;outb(DRIVE,0xA0);for(int i=0;i<4;i++)(void)inb(STATUS);
  outb(SECC,0);outb(LBA0,0);outb(LBA1,0);outb(LBA2,0);outb(CMD,0xEC);
  uint8_t s=inb(STATUS);if(!s)return 0;if(!wait_busy())return 0;
@@ -31,6 +33,7 @@ int ata_init(void){
 }
 int ata_present(void){return present;}
 int ata_read_sector(uint32_t lba,void *buf){
+ if(bootdisk_present())return bootdisk_read(lba,buf);
  if(!present||lba>0x0FFFFFFF)return 0;
  if(!wait_busy())return 0;
  outb(DRIVE,0xE0|((lba>>24)&0x0F));settle();outb(SECC,1);outb(LBA0,lba);outb(LBA1,lba>>8);outb(LBA2,lba>>16);outb(CMD,0x20);settle();
@@ -39,6 +42,7 @@ int ata_read_sector(uint32_t lba,void *buf){
  settle();return wait_done();
 }
 int ata_write_sector(uint32_t lba,const void *buf){
+ if(bootdisk_present())return bootdisk_write(lba,buf);
  if(!present||lba>0x0FFFFFFF)return 0;
  if(!wait_busy())return 0;
  outb(DRIVE,0xE0|((lba>>24)&0x0F));settle();outb(SECC,1);outb(LBA0,lba);outb(LBA1,lba>>8);outb(LBA2,lba>>16);outb(CMD,0x30);settle();
@@ -48,5 +52,5 @@ int ata_write_sector(uint32_t lba,const void *buf){
  outb(CMD,0xE7);
  settle();return wait_done();
 }
-void ata_print_info(void){terminal_write("ATA primary master: ");if(!present){terminal_write("not detected\n");return;}terminal_write(model);terminal_write("\n");}
+void ata_print_info(void){if(bootdisk_present()){terminal_write("Embedded FAT16 disk in RAM; changes reset on reboot.\n");return;}terminal_write("ATA primary master: ");if(!present){terminal_write("not detected\n");return;}terminal_write(model);terminal_write("\n");}
 

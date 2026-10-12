@@ -11,6 +11,7 @@
 #include <aurora/paging.h>
 #include <aurora/heap.h>
 #include <aurora/ata.h>
+#include <aurora/bootdisk.h>
 #include <aurora/pit.h>
 #include <aurora/scheduler.h>
 #include <aurora/usermode.h>
@@ -26,6 +27,8 @@ void kernel_main(uint32_t magic,uint32_t multiboot_info){
  pmm_init(multiboot_info);
  paging_init();
  heap_init();
+ bootdisk_init(multiboot_info);
+ if(bootdisk_present())terminal_write("Embedded FAT16 disk: changes are temporary until reboot.\n");
  pci_scan();ata_init();keyboard_init();pit_init(100);interrupts_init();scheduler_init();shell_init();
  serial_write("AURORA_BOOT_OK\n");
  usermode_self_test();

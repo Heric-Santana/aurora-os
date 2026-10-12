@@ -107,6 +107,8 @@ jobs:
         run: |
           gcc -O2 -Wall -Wextra -Iinclude tests/ata-order.c -o build/ata-order-test
           build/ata-order-test
+          gcc -O2 -ffunction-sections -fdata-sections -Wno-int-to-pointer-cast -Iinclude -Wl,--gc-sections tests/bootdisk.c -o build/bootdisk-test
+          build/bootdisk-test
 
       - name: Test command line insertion and deletion
         run: |
@@ -136,13 +138,6 @@ jobs:
         run: grub-file --is-x86-multiboot build/aurora-kernel.elf
 
       - name: Build bootable ISO
-        run: |
-          mkdir -p build/iso/boot/grub
-          cp build/aurora-kernel.elf build/iso/boot/aurora-kernel.elf
-          cp iso/boot/grub/grub.cfg build/iso/boot/grub/grub.cfg
-          grub-mkrescue -o build/AuroraOS-0.6-dev-i386.iso build/iso
-
-      - name: Interactive keyboard and shell test in QEMU
         run: |
           rm -f /tmp/aurora-monitor.sock build/qemu-serial.log
           dd if=/dev/zero of=build/test-disk.img bs=1M count=16
@@ -264,9 +259,23 @@ jobs:
           mcopy -i build/fat.img build/EMPTY.DAT ::DOCS/EMPTY.DAT
           mcopy -i build/fat.img build/SHELL.ELF ::BIN/SHELL.ELF
           dd if=build/fat.img of=build/test-disk.img bs=512 seek=2048 conv=notrunc
+          mkdir -p build/iso/boot/grub
+          cp build/aurora-kernel.elf build/iso/boot/aurora-kernel.elf
+          cp iso/boot/grub/grub.cfg build/iso/boot/grub/grub.cfg
+          cp build/test-disk.img build/iso/boot/aurora-fat16.img
+          grub-mkrescue -o build/AuroraOS-0.6-dev-i386.iso build/iso
+          # Internal validation image keeps exercising real ATA sector operations.
+          mkdir -p build/iso-ata/boot/grub
+          cp build/aurora-kernel.elf build/iso-ata/boot/aurora-kernel.elf
+          printf 'set timeout=0\nmenuentry "Aurora ATA validation" {\n multiboot /boot/aurora-kernel.elf\n boot\n}\n' > build/iso-ata/boot/grub/grub.cfg
+          grub-mkrescue -o build/AuroraOS-ata-validation.iso build/iso-ata
+
+      - name: Interactive keyboard and shell test in QEMU
+        run: |
+          rm -f /tmp/aurora-monitor.sock build/qemu-serial.log
           qemu-system-i386 \
             -m 128M \
-            -cdrom build/AuroraOS-0.6-dev-i386.iso \
+            -cdrom build/AuroraOS-ata-validation.iso \
             -boot d \
             -display none \
             -serial file:build/qemu-serial.log \
@@ -961,6 +970,31 @@ jobs:
           echo "AURORA_CANCELLED_INPUT_NO_FILE_OK"
           echo "AURORA_MODIFIER_TYPED_BYTES_OK"
           echo "AURORA_STREAMING_COPY_BYTES_OK"
+
+      - name: Test self-contained ISO without an external disk
+        run: |
+          rm -f /tmp/aurora-embedded.sock build/embedded-boot.log
+          qemu-system-i386 -m 128M -cdrom build/AuroraOS-0.6-dev-i386.iso -boot d -display none -serial file:build/embedded-boot.log -monitor unix:/tmp/aurora-embedded.sock,server=on,wait=off -net none -no-reboot -no-shutdown &
+          embedded_pid=$!
+          trap 'kill "$embedded_pid" 2>/dev/null || true; cat build/embedded-boot.log' EXIT
+          for i in $(seq 1 100); do grep -q AURORA_SYSCALL_CONSOLE_MODE_OK build/embedded-boot.log 2>/dev/null && break; sleep 0.2; done
+          grep -q AURORA_EMBEDDED_DISK_READY build/embedded-boot.log
+          grep -q AURORA_USER_SHELL_BOOT_OK build/embedded-boot.log
+          grep -q AURORA_SYSCALL_CONSOLE_MODE_OK build/embedded-boot.log
+          for spec in \
+            "AURORA_SYSCALL_READDIR_OK|l s" \
+            "AURORA_SYSCALL_FILE_WRITE_OK|w r i t e spc slash r a m dot t x t spc r a m d i s k" \
+            "AURORA_SYSCALL_OPEN_OK|c a t spc slash r a m dot t x t" \
+            "AURORA_SYSCALL_UNLINK_OK|r m spc slash r a m dot t x t" \
+            "AURORA_RING3_OK|e x e c spc slash b i n slash l i f e c h k dot e l f" \
+            "AURORA_APP_SUITE_OK|e x e c spc slash b i n slash a p p t e s t dot e l f"; do
+            mark="${spec%%|*}"; keys="${spec#*|}"
+            before=$(grep -c "$mark" build/embedded-boot.log || true)
+            for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-embedded.sock; sleep 0.04; done
+            for i in $(seq 1 150); do now=$(grep -c "$mark" build/embedded-boot.log || true); [ "$now" -gt "$before" ] && break; sleep 0.2; done
+            test "$now" -gt "$before"
+          done
+          echo "Aurora standalone ISO boot, RAM filesystem, and applications passed."
 
       - name: Validate ISO exists
         run: |

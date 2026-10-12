@@ -3,7 +3,7 @@ AS := nasm
 LD := ld
 CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -Wall -Wextra -Iinclude
 LDFLAGS = -m elf_i386 -T linker.ld
-OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/usermode_asm.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/scheduler.o build/usermode.o build/elf.o build/vga.o build/pci.o build/ata.o build/fat.o build/serial.o build/pit.o build/keyboard.o build/shell.o
+OBJS = build/boot.o build/gdt_asm.o build/gdt.o build/usermode_asm.o build/isr.o build/interrupts.o build/kernel.o build/panic.o build/system.o build/pmm.o build/paging.o build/heap.o build/scheduler.o build/usermode.o build/elf.o build/vga.o build/pci.o build/ata.o build/bootdisk.o build/fat.o build/serial.o build/pit.o build/keyboard.o build/shell.o
 all: build/aurora-kernel.elf userland
 build:
 	mkdir -p build
@@ -80,6 +80,8 @@ build/vga.o: drivers/vga.c | build
 build/pci.o: drivers/pci.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/ata.o: drivers/ata.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/bootdisk.o: drivers/bootdisk.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/fat.o: fs/fat.c | build
 	$(CC) $(CFLAGS) -c $< -o $@

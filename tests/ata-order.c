@@ -7,6 +7,9 @@ static uint16_t inw(uint16_t port);
 static void insw(uint16_t port,void*buffer,uint32_t words);
 static void outsw(uint16_t port,const void*buffer,uint32_t words);
 #include "../drivers/ata.c"
+int bootdisk_present(void){return 0;}
+int bootdisk_read(uint32_t sector,void*buffer){(void)sector;(void)buffer;return 0;}
+int bootdisk_write(uint32_t sector,const void*buffer){(void)sector;(void)buffer;return 0;}
 static int phase,busy,flushes,invalid_order,fail_data,transfers,delays;
 static int stuck_busy,missing_drq,stuck_drq,flush_error;
 static const char*diagnostic;
