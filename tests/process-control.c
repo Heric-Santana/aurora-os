@@ -4,6 +4,8 @@ void serial_write(const char*s){(void)s;}
 void usermode_close_process_files(uint32_t pid){(void)pid;}
 uint32_t paging_directory_address(void){return 0;}
 void paging_destroy_address_space(uint32_t space){freed=space;}
+void paging_switch_address_space(uint32_t space){(void)space;}
+void tss_set_kernel_stack(uint32_t stack){(void)stack;}
 void _start(void){
  current=0;tasks[0].pid=100;tasks[0].user=1;tasks[0].state=TASK_RUNNING;
  tasks[1].pid=200;tasks[1].user=1;tasks[1].state=TASK_READY;tasks[1].address_space=0x4000;parent_pid[1]=100;
@@ -56,6 +58,17 @@ void _start(void){
  ok=ok&&!scheduler_block(900)&&!scheduler_wake(900);
  scheduler_reap_terminated();
  ok=ok&&tasks[1].state==TASK_UNUSED;
+ /* A temporarily empty run queue must never resurrect a blocked
+    or terminated task as RUNNING. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ current=0;tasks[0].state=TASK_BLOCKED;
+ uint32_t saved_switches=switches;
+ ok=ok&&scheduler_tick(0x1234u)==0x1234u;
+ ok=ok&&tasks[0].state==TASK_BLOCKED&&switches==saved_switches;
+ tasks[0].state=TASK_TERMINATED;
+ ok=ok&&scheduler_tick(0x5678u)==0x5678u;
+ ok=ok&&tasks[0].state==TASK_TERMINATED&&switches==saved_switches;
+ tasks[0].state=TASK_RUNNING;
  /* PID rollover must skip 0/1 and active IDs. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
  next_pid=0xFFFFFFFFu;
