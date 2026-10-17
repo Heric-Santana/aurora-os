@@ -1,0 +1,30 @@
+name: Aurora OS Fast Checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-fast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 32-bit compiler support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib
+      - name: Run host and i386 regression tests
+        run: bash scripts/test-fast.sh
+      - name: Check C syntax for kernel and userland
+        run: |
+          make -n all >/dev/null
+          echo AURORA_MAKE_GRAPH_OK
