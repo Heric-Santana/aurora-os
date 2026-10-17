@@ -69,6 +69,19 @@ void _start(void){
  ok=ok&&scheduler_tick(0x5678u)==0x5678u;
  ok=ok&&tasks[0].state==TASK_TERMINATED&&switches==saved_switches;
  tasks[0].state=TASK_RUNNING;
+ /* Reusing a task slot must not inherit stale parent/exit bookkeeping. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ parent_pid[1]=1234;pending_free[1]=0x9000;exits[1].valid=1;
+ next_pid=1000;
+ uint32_t new_pid=scheduler_create_kernel_task(task_a);
+ ok=ok&&new_pid==1000&&tasks[1].state==TASK_READY;
+ ok=ok&&parent_pid[1]==0&&pending_free[1]==0&&!exits[1].valid;
+ tasks[1].state=TASK_UNUSED;
+ parent_pid[1]=1234;pending_free[1]=0x9000;exits[1].valid=1;
+ new_pid=scheduler_create_user_task_space(0x1000,0x2000,0x3000);
+ ok=ok&&new_pid==1001&&tasks[1].state==TASK_READY&&tasks[1].user;
+ ok=ok&&parent_pid[1]==0&&pending_free[1]==0&&!exits[1].valid;
+ tasks[1].state=TASK_UNUSED;
  /* PID rollover must skip 0/1 and active IDs. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
  next_pid=0xFFFFFFFFu;
