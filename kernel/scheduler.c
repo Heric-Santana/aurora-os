@@ -129,6 +129,15 @@ int scheduler_adopt_user_child(uint32_t pid){
  int s=slot_for_pid(pid);
  if(s<0||!tasks[current].user||parent_pid[s]||s==(int)current||
     !tasks[s].user||tasks[s].state==TASK_TERMINATED)return 0;
+ /* Reject cycles: a task cannot adopt one of its own ancestors. */
+ uint32_t ancestor=tasks[current].pid;
+ for(uint32_t depth=0;ancestor&&depth<MAX_TASKS;depth++){
+  if(ancestor==pid)return 0;
+  int parent_slot=slot_for_pid(ancestor);
+  if(parent_slot<0)break;
+  ancestor=parent_pid[parent_slot];
+ }
+ if(ancestor)return 0; /* Corrupt or cyclic ancestry: fail closed. */
  parent_pid[s]=tasks[current].pid;return 1;
 }
 
