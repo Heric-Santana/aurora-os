@@ -1,4 +1,8 @@
 #include <aurora/paging.h>
+/* The negative mapping cases must never allocate a page table. Provide a
+   link-time guard for the standalone paging unit test. */
+uint32_t pmm_alloc_page(void){return 0;}
+
 static uint32_t directory[1024] __attribute__((aligned(4096)));
 static uint32_t table[1024] __attribute__((aligned(4096)));
 void _start(void){
