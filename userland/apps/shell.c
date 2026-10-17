@@ -277,6 +277,13 @@ static void run(char*cmd){
   if(!*d||*end){aurora_puts(usage);return;}
   if(compare)cmp(p,d);else if(aurora_copy(p,d)<0)aurora_puts("cp failed\n");else aurora_puts("file copied\n");return;
  }
+ if(same(cmd,"mv")||starts(cmd,"mv ")){
+  char*p=cmd+2;while(*p==' ')p++;char*d=p;while(*d&&*d!=' ')d++;
+  if(!*p||!*d){aurora_puts("usage: mv <source> <destination>\n");return;}*d++=0;while(*d==' ')d++;
+  char*end=d;while(*end&&*end!=' ')end++;if(*end){*end++=0;while(*end==' ')end++;}
+  if(!*d||*end){aurora_puts("usage: mv <source> <destination>\n");return;}
+  if(aurora_rename(p,d)<0)aurora_puts("mv failed (same directory, FAT 8.3 names only)\n");else aurora_puts("renamed\n");return;
+ }
  if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
  if(same(cmd,"jobs")){child_jobs(0);return;}
