@@ -46,6 +46,7 @@ uint32_t scheduler_create_kernel_task(void(*entry)(void)){
  if(!entry)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
   uint32_t pid=allocate_pid();if(!pid)return 0;
+  parent_pid[i]=0;pending_free[i]=0;exits[i].valid=0;
   tasks[i].esp=make_stack(i,entry);tasks[i].pid=pid;tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_READY;return tasks[i].pid;
  }
  return 0;
@@ -56,6 +57,7 @@ uint32_t scheduler_create_user_task_space(uint32_t entry,uint32_t user_esp,uint3
  if(!entry||!user_esp||!address_space)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
   uint32_t pid=allocate_pid();if(!pid)return 0;
+  parent_pid[i]=0;pending_free[i]=0;exits[i].valid=0;
   tasks[i].esp=make_user_stack(i,entry,user_esp);tasks[i].pid=pid;
   tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=address_space;tasks[i].user=1;parent_pid[i]=0;exits[i].valid=0;tasks[i].state=TASK_READY;
   serial_write("AURORA_USER_PROCESS_READY\n");return tasks[i].pid;
