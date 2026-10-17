@@ -57,6 +57,14 @@ void _start(void){
  ok=ok&&scheduler_adopt_user_child(810)&&parent_pid[1]==100;
  ok=ok&&!scheduler_adopt_user_child(810);
  parent_pid[1]=0;
+ /* Reject adoption cycles across multiple user processes. */
+ tasks[2].pid=811;tasks[2].user=1;tasks[2].state=TASK_READY;
+ parent_pid[0]=810;parent_pid[1]=811;parent_pid[2]=0;
+ ok=ok&&!scheduler_adopt_user_child(811);
+ ok=ok&&parent_pid[2]==0;
+ parent_pid[0]=0;parent_pid[1]=0;
+ ok=ok&&scheduler_adopt_user_child(811)&&parent_pid[2]==100;
+ parent_pid[2]=0;
  /* Block/wake state transitions must be idempotence-safe and never
     revive a terminated task or block the protected kernel task. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
