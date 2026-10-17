@@ -3,8 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+# Always identify the failing test, even when the freestanding binary is silent.
+CURRENT_TEST="setup"
+trap 'status=$?; echo "::error::Aurora fast test failed: ${CURRENT_TEST} (exit ${status})" >&2' ERR
 run_host() {
   local name="$1"; shift
+  CURRENT_TEST="$name"
   echo "::group::test $name"
   gcc -O2 -Wall -Wextra -ffunction-sections -fdata-sections -Wl,--gc-sections "$@" -o "build/test-$name"
   "build/test-$name"
@@ -42,10 +46,12 @@ run_32 elf-validation tests/elf-validation.c
 run_32 fat-cwd tests/fat-cwd.c
 run_32 fat-paths tests/fat-paths.c
 run_32 fat-copy tests/fat-copy.c
+CURRENT_TEST="process-control (freestanding i386)"
 echo "::group::test process-control (freestanding i386)"
 gcc -m32 -O2 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/process-control.c -o build/test-process-control
 build/test-process-control
 echo "::endgroup::"
+CURRENT_TEST="user-permissions (freestanding i386)"
 echo "::group::test user-permissions (freestanding i386)"
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/user-permissions.c kernel/paging.c -o build/test-user-permissions
 build/test-user-permissions
