@@ -31,11 +31,22 @@ static uint32_t make_user_stack(uint32_t slot,uint32_t entry,uint32_t user_esp){
  return(uint32_t)sp;
 }
 static int slot_for_pid(uint32_t pid){for(uint32_t i=0;i<MAX_TASKS;i++)if(tasks[i].state!=TASK_UNUSED&&tasks[i].pid==pid)return(int)i;return-1;}
+/* Never issue PID zero or reuse a PID that is still present in a task slot.
+   Handles 32-bit wraparound without changing the process ABI. */
+static uint32_t allocate_pid(void){
+ for(uint32_t tries=0;tries<MAX_TASKS+1u;tries++){
+  uint32_t candidate=next_pid++;
+  if(next_pid<2u)next_pid=2u;
+  if(candidate>=2u&&slot_for_pid(candidate)<0)return candidate;
+ }
+ return 0;
+}
 static uint32_t runnable_count(void){uint32_t n=0;for(uint32_t i=0;i<MAX_TASKS;i++)if(tasks[i].state==TASK_READY||tasks[i].state==TASK_RUNNING)n++;return n;}
 uint32_t scheduler_create_kernel_task(void(*entry)(void)){
  if(!entry)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
-  tasks[i].esp=make_stack(i,entry);tasks[i].pid=next_pid++;tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_READY;return tasks[i].pid;
+  uint32_t pid=allocate_pid();if(!pid)return 0;
+  tasks[i].esp=make_stack(i,entry);tasks[i].pid=pid;tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=paging_directory_address();tasks[i].user=0;tasks[i].state=TASK_READY;return tasks[i].pid;
  }
  return 0;
 }
@@ -44,7 +55,8 @@ int scheduler_user_slot_available(void){for(uint32_t i=1;i<MAX_TASKS;i++)if(task
 uint32_t scheduler_create_user_task_space(uint32_t entry,uint32_t user_esp,uint32_t address_space){
  if(!entry||!user_esp||!address_space)return 0;
  for(uint32_t i=1;i<MAX_TASKS;i++)if(tasks[i].state==TASK_UNUSED){
-  tasks[i].esp=make_user_stack(i,entry,user_esp);tasks[i].pid=next_pid++;
+  uint32_t pid=allocate_pid();if(!pid)return 0;
+  tasks[i].esp=make_user_stack(i,entry,user_esp);tasks[i].pid=pid;
   tasks[i].kstack_top=(uint32_t)(stacks[i-1]+STACK_SIZE);tasks[i].address_space=address_space;tasks[i].user=1;parent_pid[i]=0;exits[i].valid=0;tasks[i].state=TASK_READY;
   serial_write("AURORA_USER_PROCESS_READY\n");return tasks[i].pid;
  }
