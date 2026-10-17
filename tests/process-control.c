@@ -44,6 +44,18 @@ void _start(void){
  ok=ok&&scheduler_terminate_status(801,0);
  scheduler_reap_terminated();
  ok=ok&&tasks[1].state==TASK_UNUSED;
+ /* Block/wake state transitions must be idempotence-safe and never
+    revive a terminated task or block the protected kernel task. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ tasks[1].pid=900;tasks[1].user=0;tasks[1].state=TASK_READY;
+ ok=ok&&!scheduler_block(100)&&!scheduler_block(9999);
+ ok=ok&&scheduler_block(900)&&tasks[1].state==TASK_BLOCKED;
+ ok=ok&&!scheduler_block(900)&&scheduler_wake(900);
+ ok=ok&&tasks[1].state==TASK_READY&&!scheduler_wake(900);
+ ok=ok&&scheduler_terminate_status(900,0);
+ ok=ok&&!scheduler_block(900)&&!scheduler_wake(900);
+ scheduler_reap_terminated();
+ ok=ok&&tasks[1].state==TASK_UNUSED;
  /* PID rollover must skip 0/1 and active IDs. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
  next_pid=0xFFFFFFFFu;
