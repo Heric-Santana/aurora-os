@@ -143,7 +143,7 @@ int scheduler_adopt_user_child(uint32_t pid){
 }
 
 uint32_t scheduler_process_snapshot(aurora_process_t*out,uint32_t capacity){
- if(!out)return 0;uint32_t n=0;
+ if(!out||!capacity)return 0;uint32_t n=0;
  for(uint32_t i=0;i<MAX_TASKS&&n<capacity;i++)if(tasks[i].state!=TASK_UNUSED){
   out[n].pid=tasks[i].pid;out[n].parent=parent_pid[i];out[n].state=(uint32_t)tasks[i].state;n++;
  }
