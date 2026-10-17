@@ -119,6 +119,8 @@ typedef struct{uint32_t size,type;} aurora_file_info_t;
 static inline int32_t aurora_stat(const char*path,aurora_file_info_t*info){return aurora_syscall3(20,(uint32_t)path,(uint32_t)info,0);}
 /* Copies regular files sector by sector; directories and self-copies are rejected. */
 static inline int32_t aurora_copy(const char*source,const char*destination){return aurora_syscall3(21,(uint32_t)source,(uint32_t)destination,0);}
+/* FAT16 8.3 rename within the same directory; open files are protected. */
+static inline int32_t aurora_rename(const char*source,const char*destination){return aurora_syscall3(32,(uint32_t)source,(uint32_t)destination,0);}
 uint32_t aurora_strlen(const char*s);
 int aurora_streq(const char*a,const char*b);
 void aurora_memset(void*dst,uint8_t v,uint32_t n);
