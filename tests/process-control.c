@@ -46,6 +46,17 @@ void _start(void){
  ok=ok&&scheduler_terminate_status(801,0);
  scheduler_reap_terminated();
  ok=ok&&tasks[1].state==TASK_UNUSED;
+ /* Child adoption requires a live, distinct user task without a parent. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ current=0;tasks[0].pid=100;tasks[0].user=1;tasks[0].state=TASK_RUNNING;
+ tasks[1].pid=810;tasks[1].user=0;tasks[1].state=TASK_READY;
+ ok=ok&&!scheduler_adopt_user_child(100)&&!scheduler_adopt_user_child(810);
+ tasks[1].user=1;tasks[1].state=TASK_TERMINATED;
+ ok=ok&&!scheduler_adopt_user_child(810);
+ tasks[1].state=TASK_READY;
+ ok=ok&&scheduler_adopt_user_child(810)&&parent_pid[1]==100;
+ ok=ok&&!scheduler_adopt_user_child(810);
+ parent_pid[1]=0;
  /* Block/wake state transitions must be idempotence-safe and never
     revive a terminated task or block the protected kernel task. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
