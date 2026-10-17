@@ -131,3 +131,8 @@ build/user-readcheck.o: userland/apps/readcheck.c | build
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 build/READCHK.ELF: build/user-crt0.o build/libaurora.o build/user-readcheck.o userland/linker.ld
 	$(LD) $(USER_LDFLAGS) build/user-crt0.o build/libaurora.o build/user-readcheck.o -o $@
+
+# Fast host-side regression tests (requires gcc-multilib; no QEMU or ISO).
+test-fast:
+	bash scripts/test-fast.sh
+.PHONY: test-fast
