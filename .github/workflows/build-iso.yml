@@ -324,7 +324,8 @@ jobs:
             "AURORA_SYSCALL_CHDIR_OK|c d spc d o c s" \
             "AURORA_SYSCALL_STAT_OK|s t a t spc n o t e dot t x t" \
             "AURORA_SYSCALL_COPY_OK|c p spc n o t e dot t x t spc c o p y dot t x t" \
-            "AURORA_SYSCALL_UNLINK_OK|r m spc c o p y dot t x t" \
+            "AURORA_SYSCALL_RENAME_OK|m v spc c o p y dot t x t spc m o v e d dot t x t" \
+            "AURORA_SYSCALL_UNLINK_OK|r m spc m o v e d dot t x t" \
             "AURORA_SYSCALL_CONSOLE_WRITE_OK|h e x d u m p spc b i n dot d a t" \
             "AURORA_APP_SUITE_OK|e x e c spc slash b i n slash a p p t e s t dot e l f" \
             "AURORA_SYSCALL_KILL_OK|e x e c spc minus t spc 1 0 0 spc slash b i n slash p r o c c h k dot e l f spc c h i l d" \
