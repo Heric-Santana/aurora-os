@@ -151,7 +151,7 @@ uint32_t scheduler_process_snapshot(aurora_process_t*out,uint32_t capacity){
 }
 int scheduler_kill_user_child(uint32_t pid){
  int s=slot_for_pid(pid);
- if(!tasks[current].user||s<0||pid==tasks[current].pid||!tasks[s].user||
+ if(!tasks[current].user||s<0||pid<2u||pid==tasks[current].pid||!tasks[s].user||
     parent_pid[s]!=tasks[current].pid||tasks[s].state==TASK_TERMINATED)return 0;
  return scheduler_terminate_status(pid,143);
 }
