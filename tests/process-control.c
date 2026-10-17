@@ -104,6 +104,19 @@ void _start(void){
  ok=ok&&new_pid==1001&&tasks[1].state==TASK_READY&&tasks[1].user;
  ok=ok&&parent_pid[1]==0&&pending_free[1]==0&&!exits[1].valid;
  tasks[1].state=TASK_UNUSED;
+ /* A slot awaiting page-directory cleanup must never be reused. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_READY;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ tasks[1].state=TASK_UNUSED;pending_free[1]=0x9000u;
+ ok=ok&&!scheduler_user_slot_available();
+ ok=ok&&!scheduler_create_kernel_task(task_a);
+ ok=ok&&!scheduler_create_user_task_space(0x1000,0x2000,0x3000);
+ tasks[2].state=TASK_UNUSED;
+ next_pid=1100;
+ uint32_t safe_pid=scheduler_create_kernel_task(task_a);
+ ok=ok&&safe_pid==1100&&tasks[2].pid==safe_pid;
+ ok=ok&&tasks[1].state==TASK_UNUSED&&pending_free[1]==0x9000u;
+ pending_free[1]=0;
+ tasks[1].state=TASK_UNUSED;tasks[2].state=TASK_UNUSED;
  /* PID rollover must skip 0/1 and active IDs. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
  next_pid=0xFFFFFFFFu;
