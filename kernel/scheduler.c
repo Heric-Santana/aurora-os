@@ -127,7 +127,8 @@ int scheduler_self_test(void){
 
 int scheduler_adopt_user_child(uint32_t pid){
  int s=slot_for_pid(pid);
- if(s<0||!tasks[current].user||parent_pid[s])return 0;
+ if(s<0||!tasks[current].user||parent_pid[s]||s==(int)current||
+    !tasks[s].user||tasks[s].state==TASK_TERMINATED)return 0;
  parent_pid[s]=tasks[current].pid;return 1;
 }
 
