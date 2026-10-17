@@ -56,6 +56,11 @@ echo "::group::test process-reap-isolated (freestanding i386)"
 gcc -m32 -O2 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/process-reap-isolated.c -o build/test-process-reap-isolated
 build/test-process-reap-isolated
 echo "::endgroup::"
+CURRENT_TEST="process-capacity-isolated (freestanding i386)"
+echo "::group::test process-capacity-isolated (freestanding i386)"
+gcc -m32 -O2 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/process-capacity-isolated.c -o build/test-process-capacity-isolated
+build/test-process-capacity-isolated
+echo "::endgroup::"
 CURRENT_TEST="user-permissions (freestanding i386)"
 echo "::group::test user-permissions (freestanding i386)"
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections -Iinclude -nostdlib -no-pie -Wl,--gc-sections -Wl,-e,_start tests/user-permissions.c kernel/paging.c -o build/test-user-permissions
