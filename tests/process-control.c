@@ -32,6 +32,17 @@ void _start(void){
  ok=ok&&scheduler_wait_status(600,&status)==1&&status==23&&freed==0x6000;
  ok=ok&&scheduler_terminate_status(700,7);scheduler_reap_terminated();
  ok=ok&&freed==0x7000&&tasks[2].state==TASK_UNUSED&&scheduler_wait_status(700,&status)==-1;
+ /* PID rollover must skip 0/1 and active IDs. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ next_pid=0xFFFFFFFFu;
+ ok=ok&&allocate_pid()==0xFFFFFFFFu;
+ ok=ok&&allocate_pid()==2u;
+ tasks[1].pid=3u;tasks[1].state=TASK_READY;
+ next_pid=3u;
+ ok=ok&&allocate_pid()==4u;
+ tasks[1].state=TASK_UNUSED;
+ next_pid=0u;
+ ok=ok&&allocate_pid()==2u;
  __asm__ volatile("int $0x80"::"a"(1),"b"(ok?0:1));for(;;){}
 }
 
