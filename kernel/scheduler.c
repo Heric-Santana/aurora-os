@@ -71,10 +71,10 @@ void scheduler_init(void){
 uint32_t scheduler_tick(uint32_t esp){
  tasks[current].esp=esp;
  if(tasks[current].state==TASK_RUNNING)tasks[current].state=TASK_READY;
- if(!runnable_count()){tasks[current].state=TASK_RUNNING;return esp;}
+ if(!runnable_count())return esp;
  uint32_t next=current;
  for(uint32_t n=0;n<MAX_TASKS;n++){next=(next+1u)%MAX_TASKS;if(tasks[next].state==TASK_READY)break;}
- if(tasks[next].state!=TASK_READY){tasks[current].state=TASK_RUNNING;return esp;}
+ if(tasks[next].state!=TASK_READY)return esp;
  current=next;tasks[current].state=TASK_RUNNING;if(tasks[current].user)tss_set_kernel_stack(tasks[current].kstack_top);paging_switch_address_space(tasks[current].address_space?tasks[current].address_space:paging_directory_address());scheduler_reap_terminated();switches++;
  if(switches==1)serial_write("AURORA_SCHED_SWITCH\n");
  return tasks[current].esp;
