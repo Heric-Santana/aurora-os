@@ -11,6 +11,13 @@ void _start(void){
  tasks[1].pid=200;tasks[1].user=1;tasks[1].state=TASK_READY;tasks[1].address_space=0x4000;parent_pid[1]=100;
  tasks[2].pid=300;tasks[2].user=1;tasks[2].state=TASK_READY;parent_pid[2]=999;
  aurora_process_t snapshot[8];int ok=scheduler_process_snapshot(snapshot,8)==3;
+ aurora_process_t guard[2];
+ guard[0].pid=0xAABBCCDDu;guard[1].pid=0x11223344u;
+ ok=ok&&scheduler_process_snapshot(guard,0)==0;
+ ok=ok&&guard[0].pid==0xAABBCCDDu&&guard[1].pid==0x11223344u;
+ ok=ok&&scheduler_process_snapshot((aurora_process_t*)0,2)==0;
+ ok=ok&&scheduler_process_snapshot(guard,1)==1;
+ ok=ok&&guard[0].pid==100&&guard[1].pid==0x11223344u;
  ok=ok&&snapshot[1].pid==200&&snapshot[1].parent==100;
  int invalid_status=0x12345678;
  ok=ok&&scheduler_wait_status(0,&invalid_status)==-1;
