@@ -1075,7 +1075,12 @@ jobs:
           test -s build/AuroraOS-0.6-dev-i386.iso
           sha256sum build/AuroraOS-0.6-dev-i386.iso
 
+      # Artifact storage is quota-limited. A full quota must not mark a verified
+      # kernel build and QEMU test run as failed. Set the repository variable
+      # AURORA_UPLOAD_ARTIFACTS=true to opt in when storage is available.
       - name: Upload Aurora OS ISO and boot log
+        if: ${{ vars.AURORA_UPLOAD_ARTIFACTS == 'true' }}
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: AuroraOS-0.6-dev-i386
@@ -1083,5 +1088,5 @@ jobs:
             build/AuroraOS-0.6-dev-i386.iso
             build/qemu-serial.log
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
