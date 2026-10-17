@@ -24,7 +24,7 @@ void _start(void){
  ok=ok&&scheduler_wait_status(1,&invalid_status)==-1;
  ok=ok&&scheduler_wait_status(100,&invalid_status)==-1;
  ok=ok&&invalid_status==0x12345678;
- ok=ok&&!scheduler_kill_user_child(100)&&!scheduler_kill_user_child(300)&&!scheduler_kill_user_child(1);
+ ok=ok&&!scheduler_kill_user_child(0)&&!scheduler_kill_user_child(100)&&!scheduler_kill_user_child(300)&&!scheduler_kill_user_child(1);
  ok=ok&&scheduler_kill_user_child(200)&&tasks[1].state==TASK_TERMINATED;
  scheduler_reap_terminated();
  ok=ok&&freed==0x4000&&tasks[1].state==TASK_TERMINATED;
