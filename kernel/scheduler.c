@@ -84,7 +84,7 @@ uint32_t scheduler_current_pid(void){return tasks[current].pid;}
 int scheduler_current_is_user(void){return tasks[current].user!=0;}
 uint32_t scheduler_task_count(void){uint32_t n=0;for(uint32_t i=0;i<MAX_TASKS;i++)if(tasks[i].state!=TASK_UNUSED&&tasks[i].state!=TASK_TERMINATED)n++;return n;}
 task_state_t scheduler_task_state(uint32_t pid){int s=slot_for_pid(pid);return s<0?TASK_UNUSED:tasks[s].state;}
-int scheduler_block(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state==TASK_TERMINATED||pid==1)return 0;tasks[s].state=TASK_BLOCKED;return 1;}
+int scheduler_block(uint32_t pid){int s=slot_for_pid(pid);if(s<0||pid==1||(tasks[s].state!=TASK_READY&&tasks[s].state!=TASK_RUNNING))return 0;tasks[s].state=TASK_BLOCKED;return 1;}
 int scheduler_wake(uint32_t pid){int s=slot_for_pid(pid);if(s<0||tasks[s].state!=TASK_BLOCKED)return 0;tasks[s].state=TASK_READY;return 1;}
 int scheduler_terminate_status(uint32_t pid,int status){int s=slot_for_pid(pid);if(s<0||pid==1||tasks[s].state==TASK_TERMINATED)return 0;if(tasks[s].user)usermode_close_process_files(pid);for(uint32_t i=1;i<MAX_TASKS;i++)if(parent_pid[i]==pid){parent_pid[i]=0;exits[i].valid=0;if(tasks[i].state==TASK_TERMINATED&&!pending_free[i])tasks[i].state=TASK_UNUSED;}exits[s].pid=pid;exits[s].status=status;exits[s].valid=1;tasks[s].state=TASK_TERMINATED;if(tasks[s].user&&tasks[s].address_space!=paging_directory_address())pending_free[s]=tasks[s].address_space;return 1;}
 int scheduler_terminate(uint32_t pid){return scheduler_terminate_status(pid,0);}
