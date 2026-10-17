@@ -134,7 +134,8 @@ int scheduler_adopt_user_child(uint32_t pid){
  for(uint32_t depth=0;ancestor&&depth<MAX_TASKS;depth++){
   if(ancestor==pid)return 0;
   int parent_slot=slot_for_pid(ancestor);
-  if(parent_slot<0)break;
+  /* An ancestry chain pointing to a missing task is invalid. */
+  if(parent_slot<0)return 0;
   ancestor=parent_pid[parent_slot];
  }
  if(ancestor)return 0; /* Corrupt or cyclic ancestry: fail closed. */
