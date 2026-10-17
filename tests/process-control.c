@@ -65,6 +65,12 @@ void _start(void){
  parent_pid[0]=0;parent_pid[1]=0;
  ok=ok&&scheduler_adopt_user_child(811)&&parent_pid[2]==100;
  parent_pid[2]=0;
+ /* A dangling parent in the caller's ancestry must fail closed. */
+ parent_pid[0]=9999;
+ ok=ok&&!scheduler_adopt_user_child(811)&&parent_pid[2]==0;
+ parent_pid[0]=0;
+ ok=ok&&scheduler_adopt_user_child(811)&&parent_pid[2]==100;
+ parent_pid[2]=0;
  /* Block/wake state transitions must be idempotence-safe and never
     revive a terminated task or block the protected kernel task. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
