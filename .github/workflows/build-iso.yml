@@ -347,7 +347,10 @@ jobs:
             if [ "$mark" = "AURORA_APP_SUITE_OK" ] || [[ "$keys" == *"l i f e c h k"* ]]; then polls=150; fi
             for key in $keys ret; do printf "sendkey $key\\n" | socat - UNIX-CONNECT:/tmp/aurora-monitor.sock; sleep 0.04; done
             for i in $(seq 1 "$polls"); do after="$(grep -c "$mark" build/qemu-serial.log 2>/dev/null || true)"; [ "$after" -gt "$before" ] && break; sleep 0.2; done
-            test "$after" -gt "$before"
+            if [ "$after" -le "$before" ]; then
+              echo "::error::Interactive command failed: $keys (marker $mark, before=$before after=$after)"
+              exit 1
+            fi
           done
           # Mouse input uses IRQ12, a bounded FIFO, and the owned Ring3 console.
           grep -q AURORA_MOUSE_READY build/qemu-serial.log
