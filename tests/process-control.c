@@ -12,6 +12,11 @@ void _start(void){
  tasks[2].pid=300;tasks[2].user=1;tasks[2].state=TASK_READY;parent_pid[2]=999;
  aurora_process_t snapshot[8];int ok=scheduler_process_snapshot(snapshot,8)==3;
  ok=ok&&snapshot[1].pid==200&&snapshot[1].parent==100;
+ int invalid_status=0x12345678;
+ ok=ok&&scheduler_wait_status(0,&invalid_status)==-1;
+ ok=ok&&scheduler_wait_status(1,&invalid_status)==-1;
+ ok=ok&&scheduler_wait_status(100,&invalid_status)==-1;
+ ok=ok&&invalid_status==0x12345678;
  ok=ok&&!scheduler_kill_user_child(100)&&!scheduler_kill_user_child(300)&&!scheduler_kill_user_child(1);
  ok=ok&&scheduler_kill_user_child(200)&&tasks[1].state==TASK_TERMINATED;
  scheduler_reap_terminated();
