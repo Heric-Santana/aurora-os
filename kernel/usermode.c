@@ -116,6 +116,11 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
   if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_copy_file(source,destination))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_COPY_OK\n");return 0;
  }
+ if(number==32u){
+  char source[64],destination[64];
+  if(!copy_user_path(source,arg,sizeof(source))||!copy_user_path(destination,arg2,sizeof(destination))||!fat_rename(source,destination))return 0xFFFFFFFFu;
+  serial_write("AURORA_SYSCALL_RENAME_OK\n");return 0;
+ }
  if(number==31u){
   if(console_owner!=scheduler_current_pid()){serial_write("AURORA_CONSOLE_ACCESS_DENIED_OK\n");return 0xFFFFFFFFu;}
   struct{uint32_t column,row,attribute,count;char text[80];} request;
@@ -180,7 +185,7 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
    observed by the recovery-console IRQ or another process mid-operation. */
 uint32_t usermode_syscall_dispatch(uint32_t number,uint32_t arg,uint32_t arg2,uint32_t arg3,uint32_t cs){
  if((cs&3u)!=3u||!scheduler_current_is_user())return 0xFFFFFFFFu;
- int filesystem=number==3u||number==6u||number==7u||number==8u||number==20u||number==21u||(number>=12u&&number<=17u);
+ int filesystem=number==3u||number==6u||number==7u||number==8u||number==20u||number==21u||number==32u||(number>=12u&&number<=17u);
  if(!filesystem)return syscall_dispatch_inner(number,arg,arg2,arg3,cs);
  uint32_t pid=scheduler_current_pid();fat_cwd_t saved;
  if(!fat_process_enter(pid,&saved))return 0xFFFFFFFFu;
