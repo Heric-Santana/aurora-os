@@ -74,6 +74,12 @@ uint32_t scheduler_tick(uint32_t esp){
  tasks[current].esp=esp;
  if(tasks[current].state==TASK_RUNNING)tasks[current].state=TASK_READY;
  if(!runnable_count())return esp;
+ /* With no other ready task, preserve the running context and avoid
+    needless CR3/TSS updates and inflated context-switch statistics. */
+ if(tasks[current].state==TASK_READY&&runnable_count()==1u){
+  tasks[current].state=TASK_RUNNING;
+  return esp;
+ }
  uint32_t next=current;
  for(uint32_t n=0;n<MAX_TASKS;n++){next=(next+1u)%MAX_TASKS;if(tasks[next].state==TASK_READY)break;}
  if(tasks[next].state!=TASK_READY)return esp;
