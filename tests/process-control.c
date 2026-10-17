@@ -58,6 +58,17 @@ void _start(void){
  ok=ok&&!scheduler_block(900)&&!scheduler_wake(900);
  scheduler_reap_terminated();
  ok=ok&&tasks[1].state==TASK_UNUSED;
+ /* A single runnable task should keep its context without a switch. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
+ current=0;tasks[0].state=TASK_RUNNING;
+ uint32_t solo_switches=switches;
+ ok=ok&&scheduler_tick(0xABCDu)==0xABCDu;
+ ok=ok&&tasks[0].state==TASK_RUNNING&&switches==solo_switches;
+ /* A ready peer must still receive the next time slice. */
+ tasks[1].pid=901;tasks[1].state=TASK_READY;tasks[1].address_space=0;
+ ok=ok&&scheduler_tick(0x1234u)==tasks[1].esp;
+ ok=ok&&current==1&&tasks[1].state==TASK_RUNNING&&switches==solo_switches+1u;
+ current=0;tasks[0].state=TASK_RUNNING;tasks[1].state=TASK_UNUSED;
  /* A temporarily empty run queue must never resurrect a blocked
     or terminated task as RUNNING. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
