@@ -51,7 +51,8 @@ static uint32_t* space_table(uint32_t directory,uint32_t di,int create,uint32_t 
  for(uint32_t i=0;i<1024;i++)t[i]=0;d[di]=phys|PAGE_PRESENT|PAGE_WRITE|(flags&PAGING_USER);return t;
 }
 int paging_map_page_in(uint32_t directory,uint32_t virt,uint32_t phys,uint32_t flags){
- if(!directory||((virt|phys)&0xFFFu))return 0;uint32_t di=virt>>22,ti=(virt>>12)&0x3FFu;uint32_t*t=space_table(directory,di,1,flags);
+ /* The first 128 MiB shares supervisor-only kernel page tables. Never mutate them through a process mapping. */
+ if(!directory||virt<0x08000000u||((virt|phys)&0xFFFu))return 0;uint32_t di=virt>>22,ti=(virt>>12)&0x3FFu;uint32_t*t=space_table(directory,di,1,flags);
  if(!t||(t[ti]&PAGE_PRESENT))return 0;if((flags&PAGING_USER)&&!(((uint32_t*)directory)[di]&PAGING_USER))((uint32_t*)directory)[di]|=PAGING_USER;
  t[ti]=(phys&0xFFFFF000u)|PAGE_PRESENT|(flags&0xFFFu);return 1;
 }
