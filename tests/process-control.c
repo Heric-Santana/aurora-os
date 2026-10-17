@@ -48,7 +48,7 @@ void _start(void){
     revive a terminated task or block the protected kernel task. */
  for(uint32_t i=1;i<MAX_TASKS;i++){tasks[i].state=TASK_UNUSED;pending_free[i]=parent_pid[i]=0;exits[i].valid=0;}
  tasks[1].pid=900;tasks[1].user=0;tasks[1].state=TASK_READY;
- ok=ok&&!scheduler_block(100)&&!scheduler_block(9999);
+ ok=ok&&!scheduler_block(1)&&!scheduler_block(9999);
  ok=ok&&scheduler_block(900)&&tasks[1].state==TASK_BLOCKED;
  ok=ok&&!scheduler_block(900)&&scheduler_wake(900);
  ok=ok&&tasks[1].state==TASK_READY&&!scheduler_wake(900);
