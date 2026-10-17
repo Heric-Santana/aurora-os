@@ -46,6 +46,9 @@ jobs:
             socat \
             fdisk
 
+      - name: Run fast regression suite
+        run: make test-fast
+
       - name: Build Aurora Kernel
         run: make clean all
 
