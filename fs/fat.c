@@ -193,6 +193,18 @@ int fat_stat(const char*path,aurora_file_info_t*out){
  if(scan(parent,leaf,e,0,0)!=1)return 0;
  out->size=rd32(e+28);out->type=(e[11]&16)?2u:1u;return 1;
 }
+int fat_rename(const char*source,const char*destination){
+ uint16_t sd,dd;const char*sn,*dn;uint8_t e[32],sector[512];uint32_t lba;int off;
+ if(!source||!*source||!destination||!*destination||(!ready&&!fat_init()))return 0;
+ if(!resolve_dir(source,&sd,&sn)||!*sn||!resolve_dir(destination,&dd,&dn)||!*dn||sd!=dd)return 0;
+ if(scan(sd,sn,e,&lba,&off)!=1||scan(dd,dn,0,0,0)!=0||fat_entry_locked(lba,(uint16_t)off))return 0;
+ if((sn[0]=='.'&&!sn[1])||(sn[0]=='.'&&sn[1]=='.'&&!sn[2])||(dn[0]=='.'&&!dn[1])||(dn[0]=='.'&&dn[1]=='.'&&!dn[2]))return 0;
+ char name[11];to83(dn,name);
+ if(!ata_read_sector(lba,sector))return 0;
+ for(int i=0;i<11;i++)sector[off+i]=(uint8_t)name[i];
+ if(!ata_write_sector(lba,sector))return 0;
+ serial_write("AURORA_FAT_RENAME_OK\n");return 1;
+}
 int fat_copy_file(const char*source,const char*destination){
  if(!source||!*source||!destination||!*destination||(!ready&&!fat_init()))return 0;
  uint16_t sd,dd;const char*sn,*dn;uint8_t se[32],de[32],sector[512];uint32_t sl,dl;int so,doff;
