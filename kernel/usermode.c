@@ -97,7 +97,7 @@ static uint32_t syscall_dispatch_inner(uint32_t number,uint32_t arg,uint32_t arg
  if(number==16u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_rm(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_UNLINK_OK\n");return 0;}
  if(number==17u){char path[64];if(!copy_user_path(path,arg,sizeof(path))||!fat_rmdir(path))return 0xFFFFFFFFu;serial_write("AURORA_SYSCALL_RMDIR_OK\n");return 0;}
  if(number==18u){
-  aurora_process_t snapshot[8];if(!arg2||arg2>8u)return 0xFFFFFFFFu;
+  aurora_process_t snapshot[16];if(!arg2||arg2>16u)return 0xFFFFFFFFu;
   uint32_t n=scheduler_process_snapshot(snapshot,arg2);
   if(!copy_to_user(arg,snapshot,n*sizeof(snapshot[0])))return 0xFFFFFFFFu;
   serial_write("AURORA_SYSCALL_PROCESS_LIST_OK\n");return n;
