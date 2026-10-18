@@ -57,7 +57,7 @@ static void desktop_number(uint32_t row,const char*label,uint32_t value){
  while(n)line[used++]=number[--n];
  line[used]=0;aurora_console_draw(23,row,15,line);
 }
-static void desktop_panel(int selected,int root_view){
+static void desktop_panel(int selected,int root_view,int file_row){
  char blank[81];for(uint32_t i=0;i<80;i++)blank[i]=' ';blank[80]=0;
  for(uint32_t row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
  aurora_console_draw(2,0,0x2F,"AURORA OS   /   Workspace");
@@ -67,13 +67,13 @@ static void desktop_panel(int selected,int root_view){
  aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
  aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
  if(selected==DESKTOP_FILES){
-  const char*path=root_view?"/":"/docs";aurora_console_draw(23,3,10,root_view?"Files  /":"Files  /docs");aurora_console_draw(23,4,7,"4 Toggle  0 Root  9 Docs");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
+  const char*path=root_view?"/":"/docs";aurora_console_draw(23,3,10,root_view?"Files  /":"Files  /docs");aurora_console_draw(23,4,7,"4 Toggle  0 Root  9 Docs  j/k Select");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
   if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
   listing[n]=0;uint32_t row=6,pos=0;
   while(pos<(uint32_t)n&&row<23u){char line[57];uint32_t used=0;
    while(pos<(uint32_t)n&&listing[pos]!='\n'){char ch=listing[pos++];if(used<56u)line[used++]=ch>=32&&ch<=126?ch:' ';}
    if(pos<(uint32_t)n)pos++;
-   line[used]=0;aurora_console_draw(23,row++,15,line);
+   line[used]=0;aurora_console_draw(23,row,(row==6u+(uint32_t)file_row)?0x2F:15,line);row++;
   }
  }else if(selected==DESKTOP_SYSTEM){
   aurora_console_draw(23,3,10,"System");aurora_memory_info_t memory;aurora_clock_t clock;aurora_process_t processes[8];
@@ -88,8 +88,8 @@ static void desktop_panel(int selected,int root_view){
  }
 }
 static void desktop(void){
- int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0;
- aurora_console_clear();desktop_panel(0,root_view);aurora_console_move(1998);
+ int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0,file_row=0;
+ aurora_console_clear();desktop_panel(0,root_view,file_row);aurora_console_move(1998);
  if(mouse)aurora_console_pointer(40,12,1);
  for(;;){
   int action=0;char ch;int input=aurora_console_read(&ch);
@@ -97,7 +97,9 @@ static void desktop(void){
   if(input>0&&ch>='1'&&ch<='3')action=ch-'0';
   if(input>0&&ch=='4'&&selected==DESKTOP_FILES){root_view=!root_view;action=DESKTOP_FILES;}
   if(input>0&&ch=='0'&&selected==DESKTOP_FILES){root_view=1;action=DESKTOP_FILES;}
-  if(input>0&&ch=='9'&&selected==DESKTOP_FILES){root_view=0;action=DESKTOP_FILES;}
+  if(input>0&&ch=='9'&&selected==DESKTOP_FILES){root_view=0;file_row=0;action=DESKTOP_FILES;}
+  if(input>0&&ch=='j'&&selected==DESKTOP_FILES&&file_row<16){file_row++;action=DESKTOP_FILES;}
+  if(input>0&&ch=='k'&&selected==DESKTOP_FILES&&file_row>0){file_row--;action=DESKTOP_FILES;}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
     int clicked=desktop_click(buttons,event.buttons,column,row);buttons=event.buttons;if(clicked)action=clicked;
@@ -105,7 +107,7 @@ static void desktop(void){
    }
   }
   if(action==DESKTOP_TERMINAL)break;
-  if(action){selected=action;desktop_panel(action,root_view);}
+  if(action){selected=action;desktop_panel(action,root_view,file_row);}
   if(aurora_yield()<0)break;
  }
  aurora_console_pointer(0,0,0);aurora_console_clear();welcome();
