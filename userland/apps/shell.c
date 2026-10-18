@@ -87,6 +87,33 @@ static void desktop_panel(int selected,int root_view,int file_row){
   aurora_console_draw(23,10,7,"This workspace uses the current text display.");
  }
 }
+static void desktop_inspect(int root_view,int file_row){
+ char listing[512];const char*dir=root_view?"/":"/docs";
+ int n=aurora_readdir(dir,listing,sizeof(listing)-1u);
+ if(n<=0)return;
+ uint32_t pos=0;int row=0;
+ while(pos<(uint32_t)n&&row<file_row){
+  while(pos<(uint32_t)n&&listing[pos]!='\n')pos++;
+  if(pos<(uint32_t)n)pos++;
+  row++;
+ }
+ if(pos>=(uint32_t)n)return;
+ char name[64];uint32_t used=0;
+ while(pos<(uint32_t)n&&listing[pos]!='\n'){
+  if(used<sizeof(name)-1u)name[used++]=listing[pos];
+  pos++;
+ }
+ name[used]=0;
+ if(!used)return;
+ char path[96];uint32_t i=0;
+ if(root_view)path[i++]='/';else{const char*prefix="/docs/";while(*prefix)path[i++]=*prefix++;}
+ for(uint32_t j=0;j<used&&i<sizeof(path)-1u;j++)path[i++]=name[j];
+ path[i]=0;
+ aurora_file_info_t info;
+ aurora_console_draw(23,22,15,"Selected item:");
+ aurora_console_draw(38,22,15,name);
+ if(aurora_stat(path,&info)==0)aurora_console_draw(23,23,7,info.type==2?"Directory":"File");
+}
 static void desktop(void){
  int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0,file_row=0;
  aurora_console_clear();desktop_panel(0,root_view,file_row);aurora_console_move(1998);
@@ -100,6 +127,7 @@ static void desktop(void){
   if(input>0&&ch=='9'&&selected==DESKTOP_FILES){root_view=0;file_row=0;action=DESKTOP_FILES;}
   if(input>0&&ch=='j'&&selected==DESKTOP_FILES&&file_row<16){file_row++;action=DESKTOP_FILES;}
   if(input>0&&ch=='k'&&selected==DESKTOP_FILES&&file_row>0){file_row--;action=DESKTOP_FILES;}
+  if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){desktop_inspect(root_view,file_row);}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
     int clicked=desktop_click(buttons,event.buttons,column,row);buttons=event.buttons;if(clicked)action=clicked;
