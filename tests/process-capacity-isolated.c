@@ -36,5 +36,14 @@ void _start(void){
   ok=ok&&replacement!=0&&replacement!=pids[i];
  }
  ok=ok&&!scheduler_user_slot_available();
+ /* Validate that every active PID is unique after the reuse cycle. */
+ for(uint32_t i=1;i<MAX_TASKS;i++){
+  if(tasks[i].state==TASK_UNUSED)continue;
+  ok=ok&&tasks[i].pid>=2u;
+  for(uint32_t j=i+1;j<MAX_TASKS;j++){
+   if(tasks[j].state!=TASK_UNUSED)ok=ok&&tasks[i].pid!=tasks[j].pid;
+  }
+ }
+ ok=ok&&scheduler_task_count()==MAX_TASKS;
  __asm__ volatile("int $0x80"::"a"(1),"b"(ok?0:1));for(;;){}
 }
