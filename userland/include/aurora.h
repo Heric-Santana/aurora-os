@@ -102,7 +102,7 @@ static inline int32_t aurora_kill(uint32_t pid){return aurora_syscall3(19,pid,0,
 /* Stop and collect direct children, discarding their exit statuses.
  * Returns the number collected, or -1 if cleanup could not complete. */
 static inline int32_t aurora_stop_children(void){
- aurora_process_t children[8];int own=aurora_getpid(),count=aurora_process_list(children,8),collected=0;
+ aurora_process_t children[16];int own=aurora_getpid(),count=aurora_process_list(children,16),collected=0;
  if(own<0||count<0)return -1;
  for(int i=0;i<count;i++)if(children[i].parent==(uint32_t)own){
   int status=0,result=aurora_wait((int)children[i].pid,&status);
