@@ -4,7 +4,7 @@
 #include <aurora/gdt.h>
 #include <aurora/paging.h>
 #include <aurora/usermode.h>
-#define MAX_TASKS 16u
+#define MAX_TASKS 12u
 #define STACK_SIZE 4096u
 typedef struct{uint32_t esp,pid,kstack_top,address_space;task_state_t state;uint8_t user;} task_t;
 static task_t tasks[MAX_TASKS];
