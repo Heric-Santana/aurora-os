@@ -334,6 +334,17 @@ static void run(char*cmd){
  if(same(cmd,"wait")||starts(cmd,"wait ")){uint32_t pid,timeout;if(!aurora_wait_arguments(cmd+4,&pid,&timeout)){aurora_puts("usage: wait <pid> [milliseconds 0..60000]\n");return;}int status=0,r=aurora_wait_timeout((int)pid,&status,timeout);if(r<0)aurora_puts("wait: unavailable or not your child\n");else if(!r)aurora_puts(timeout?"wait: timeout; process still running\n":"process still running\n");else{if(background_pid==pid)background_pid=0;aurora_puts("exit status: ");print_number((uint32_t)status);aurora_puts("\n");}return;}
  if(same(cmd,"pwd")){char p[128];if(aurora_getcwd(p,sizeof(p))<0)aurora_puts("pwd failed\n");else{aurora_puts(p);aurora_puts("\n");}return;}
  if(starts(cmd,"echo ")){aurora_puts(cmd+5);aurora_puts("\n");return;}
+ if(same(cmd,"dir")||starts(cmd,"dir ")){
+  char cwd[128];const char*p=cmd+3;while(*p==' ')p++;
+  if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("dir: cwd unavailable\n");return;}p=cwd;}
+  aurora_file_info_t info;
+  if(aurora_stat(p,&info)<0||info.type!=2){aurora_puts("dir: not a directory\n");return;}
+  char listing[512];int n=aurora_readdir(p,listing,sizeof(listing)-1u);
+  if(n<0){aurora_puts("dir: read failed\n");return;}
+  listing[n]=0;aurora_puts(listing);
+  if(n&&listing[n-1]!='\n')aurora_puts("\n");
+  return;
+ }
  if(same(cmd,"ls")||starts(cmd,"ls ")){char out[1024],cwd[128];const char*p=cmd+2;while(*p==' ')p++;if(!*p){if(aurora_getcwd(cwd,sizeof(cwd))<0){aurora_puts("ls failed\n");return;}p=cwd;}int n=aurora_readdir(p,out,sizeof(out)-1);if(n<0)aurora_puts("ls failed\n");else{out[n]=0;aurora_puts(out);}return;}
  if(starts(cmd,"cd ")){if(aurora_chdir(cmd+3)<0)aurora_puts("cd failed\n");return;}
  if(same(cmd,"hexdump")||starts(cmd,"hexdump ")){const char*p=cmd+7;while(*p==' ')p++;if(!*p)aurora_puts("usage: hexdump <file>\n");else hexdump(p);return;}
