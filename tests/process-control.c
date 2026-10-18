@@ -10,7 +10,7 @@ void _start(void){
  current=0;tasks[0].pid=100;tasks[0].user=1;tasks[0].state=TASK_RUNNING;
  tasks[1].pid=200;tasks[1].user=1;tasks[1].state=TASK_READY;tasks[1].address_space=0x4000;parent_pid[1]=100;
  tasks[2].pid=300;tasks[2].user=1;tasks[2].state=TASK_READY;parent_pid[2]=999;
- aurora_process_t snapshot[8];int ok=scheduler_process_snapshot(snapshot,8)==3;
+ aurora_process_t snapshot[MAX_TASKS];int ok=scheduler_process_snapshot(snapshot,MAX_TASKS)==3;
  aurora_process_t guard[2];
  guard[0].pid=0xAABBCCDDu;guard[1].pid=0x11223344u;
  ok=ok&&scheduler_process_snapshot(guard,0)==0;
