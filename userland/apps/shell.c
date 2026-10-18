@@ -266,6 +266,21 @@ static void run(char*cmd){
  if(same(cmd,"help")){for(uint32_t i=0;i<AURORA_COMMAND_COUNT;i++){aurora_puts(aurora_commands[i]);aurora_puts(i+1u==AURORA_COMMAND_COUNT?"\n":" ");}aurora_puts("Tab completes commands; arrows edit; Up/Down recall history.\nCtrl+C cancels input or interrupts a foreground child; Ctrl+A/E move to start/end; Ctrl+L redraws.\nexit stops and collects direct child jobs.\njobs lists child jobs; wait all collects completed children without blocking.\nfg [pid]: foreground the latest run child or a specific child.\nwait <pid> [milliseconds]: optional deadline, up to 60000 ms.\nexec -t <milliseconds> <program> [args]: terminate child on timeout.\n");return;}
  if(same(cmd,"clear")){if(aurora_console_clear()<0)aurora_puts("clear: console unavailable\n");else welcome();return;}
  if(same(cmd,"history")){for(uint32_t i=0;i<history.count;i++){print_number(i+1u);aurora_puts(" ");aurora_puts(history_at(&history,i));aurora_puts("\n");}return;}
+ if(same(cmd,"sysinfo")){
+  aurora_memory_info_t memory;aurora_clock_t clock;aurora_process_t processes[8];
+  aurora_puts("Aurora OS 0.6-dev (i386)\n");
+  if(aurora_memory_info(&memory)==0){
+   aurora_puts("Memory total: ");print_number(memory.managed_kib);aurora_puts(" KiB\n");
+   aurora_puts("Memory free:  ");print_number(memory.free_kib);aurora_puts(" KiB\n");
+  }else aurora_puts("Memory: unavailable\n");
+  int count=aurora_process_list(processes,8);
+  if(count>=0){aurora_puts("Processes shown: ");print_number((uint32_t)count);aurora_puts(" (max 8 per query)\n");}
+  else aurora_puts("Processes: unavailable\n");
+  if(aurora_clock(&clock)==0&&clock.frequency){
+   aurora_puts("Uptime: ");print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");
+  }else aurora_puts("Uptime: unavailable\n");
+  return;
+ }
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
  if(starts(cmd,"stat ")){const char*p=cmd+5;while(*p==' ')p++;aurora_file_info_t info;if(!*p||aurora_stat(p,&info)<0){aurora_puts("stat: unavailable\n");return;}aurora_puts(info.type==2?"directory":"file");aurora_puts(" size: ");print_number(info.size);aurora_puts(" bytes\n");return;}
