@@ -67,7 +67,7 @@ static void desktop_panel(int selected,int root_view){
  aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
  aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
  if(selected==DESKTOP_FILES){
-  const char*path=root_view?"/":"/docs";aurora_console_draw(23,3,10,root_view?"Files  /":"Files  /docs");aurora_console_draw(23,4,7,"Press 4 to switch / and /docs");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
+  const char*path=root_view?"/":"/docs";aurora_console_draw(23,3,10,root_view?"Files  /":"Files  /docs");aurora_console_draw(23,4,7,"4 Toggle  0 Root  9 Docs");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
   if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
   listing[n]=0;uint32_t row=6,pos=0;
   while(pos<(uint32_t)n&&row<23u){char line[57];uint32_t used=0;
@@ -96,6 +96,8 @@ static void desktop(void){
   if(input<0||(input>0&&ch==AURORA_CTRL_C))break;
   if(input>0&&ch>='1'&&ch<='3')action=ch-'0';
   if(input>0&&ch=='4'&&selected==DESKTOP_FILES){root_view=!root_view;action=DESKTOP_FILES;}
+  if(input>0&&ch=='0'&&selected==DESKTOP_FILES){root_view=1;action=DESKTOP_FILES;}
+  if(input>0&&ch=='9'&&selected==DESKTOP_FILES){root_view=0;action=DESKTOP_FILES;}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
     int clicked=desktop_click(buttons,event.buttons,column,row);buttons=event.buttons;if(clicked)action=clicked;
