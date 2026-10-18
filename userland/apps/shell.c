@@ -67,7 +67,7 @@ static void desktop_panel(int selected){
  aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
  aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
  if(selected==DESKTOP_FILES){
-  aurora_console_draw(23,3,10,"Files  /docs");char listing[1024];int n=aurora_readdir("/docs",listing,sizeof(listing)-1u);
+  aurora_console_draw(23,3,10,"Files  /docs");aurora_console_draw(23,4,7,"Read-only directory view");char listing[1024];int n=aurora_readdir("/docs",listing,sizeof(listing)-1u);
   if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
   listing[n]=0;uint32_t row=6,pos=0;
   while(pos<(uint32_t)n&&row<23u){char line[57];uint32_t used=0;
