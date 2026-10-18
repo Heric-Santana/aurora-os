@@ -283,6 +283,22 @@ static void run(char*cmd){
  }
  if(same(cmd,"uptime")){aurora_clock_t clock;if(aurora_clock(&clock)<0||!clock.frequency)aurora_puts("uptime failed\n");else{print_number(clock.ticks/clock.frequency);aurora_puts(" seconds\n");}return;}
  if(same(cmd,"sleep")||starts(cmd,"sleep ")){uint32_t ms;if(!parse_pid(cmd+5,&ms)||ms>60000u)aurora_puts("usage: sleep <milliseconds 1..60000>\n");else if(aurora_sleep_ms(ms)<0)aurora_puts("sleep failed\n");return;}
+ if(same(cmd,"file")||starts(cmd,"file ")){
+  const char*p=cmd+4;while(*p==' ')p++;
+  if(!*p){aurora_puts("usage: file <path>\n");return;}
+  aurora_file_info_t info;
+  if(aurora_stat(p,&info)<0){aurora_puts("file: not found\n");return;}
+  if(info.type==2){aurora_puts("directory\n");return;}
+  if(info.type!=1){aurora_puts("unknown entry type\n");return;}
+  aurora_puts("regular file, ");print_number(info.size);aurora_puts(" bytes");
+  int fd=aurora_open(p);
+  if(fd>=0){
+   unsigned char header[4];int n=aurora_read(fd,header,sizeof(header));
+   if(n==4&&header[0]==0x7f&&header[1]=='E'&&header[2]=='L'&&header[3]=='F')aurora_puts(", ELF executable");
+   if(aurora_close(fd)<0)aurora_puts(" (close failed)");
+  }
+  aurora_puts("\n");return;
+ }
  if(starts(cmd,"stat ")){const char*p=cmd+5;while(*p==' ')p++;aurora_file_info_t info;if(!*p||aurora_stat(p,&info)<0){aurora_puts("stat: unavailable\n");return;}aurora_puts(info.type==2?"directory":"file");aurora_puts(" size: ");print_number(info.size);aurora_puts(" bytes\n");return;}
  if(same(cmd,"cp")||starts(cmd,"cp ")||same(cmd,"cmp")||starts(cmd,"cmp ")){
   int compare=cmd[1]=='m';const char*usage=compare?"usage: cmp <first> <second>\n":"usage: cp <source> <destination>\n";
