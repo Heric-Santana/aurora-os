@@ -2,7 +2,7 @@
 #define AURORA_COMPLETION_H
 #include <lineedit.h>
 static const char*const aurora_commands[]={
- "help","echo","ls","pwd","cd","cat","more","hexdump","touch","mkdir",
+ "help","echo","ls","dir","pwd","cd","cat","more","hexdump","touch","mkdir",
  "write","rm","rmdir","exec","run","fg","jobs","ps","kill","wait","stat","file","cp",
  "mv","uptime","sysinfo","sleep","history","clear","exit","wc","head","tail","cmp","crc32","free","mouse","desktop"
 };
