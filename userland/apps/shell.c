@@ -76,9 +76,9 @@ static void desktop_panel(int selected){
    line[used]=0;aurora_console_draw(23,row++,15,line);
   }
  }else if(selected==DESKTOP_SYSTEM){
-  aurora_console_draw(23,3,10,"System");aurora_memory_info_t memory;aurora_clock_t clock;aurora_process_t processes[8];
+  aurora_console_draw(23,3,10,"System");aurora_memory_info_t memory;aurora_clock_t clock;aurora_process_t processes[16];
   if(aurora_memory_info(&memory)==0){desktop_number(6,"Managed memory (KiB): ",memory.managed_kib);desktop_number(8,"Free memory (KiB): ",memory.free_kib);}
-  int count=aurora_process_list(processes,8);if(count>=0)desktop_number(10,"Processes: ",(uint32_t)count);
+  int count=aurora_process_list(processes,16);if(count>=0)desktop_number(10,"Processes: ",(uint32_t)count);
   if(aurora_clock(&clock)==0&&clock.frequency)desktop_number(12,"Uptime (seconds): ",clock.ticks/clock.frequency);
  }else{
   aurora_console_draw(23,3,10,"Welcome to Aurora");
@@ -108,7 +108,7 @@ static void desktop(void){
  aurora_console_pointer(0,0,0);aurora_console_clear();welcome();
 }
 static void child_jobs(int collect){
- aurora_process_t processes[8];int own=aurora_getpid(),count=aurora_process_list(processes,8);
+ aurora_process_t processes[16];int own=aurora_getpid(),count=aurora_process_list(processes,16);
  if(own<0||count<0){aurora_puts("jobs: process snapshot failed\n");return;}
  uint32_t found=0,pending=0;
  if(!collect)aurora_puts("PID STATE\n");
@@ -284,7 +284,7 @@ static void run(char*cmd){
   if(!*d||*end){aurora_puts("usage: mv <source> <destination>\n");return;}
   if(aurora_rename(p,d)<0)aurora_puts("mv failed (same directory, FAT 8.3 names only)\n");else aurora_puts("renamed\n");return;
  }
- if(same(cmd,"ps")){aurora_process_t p[8];int n=aurora_process_list(p,8);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
+ if(same(cmd,"ps")){aurora_process_t p[16];int n=aurora_process_list(p,16);if(n<0){aurora_puts("ps failed\n");return;}aurora_puts("PID PARENT STATE\n");for(int i=0;i<n;i++){print_number(p[i].pid);aurora_puts(" ");print_number(p[i].parent);aurora_puts(" ");const char*state=p[i].state==1?"ready":p[i].state==2?"running":p[i].state==3?"blocked":p[i].state==4?"terminated":"unknown";aurora_puts(state);aurora_puts("\n");}return;}
  if(same(cmd,"kill")||starts(cmd,"kill ")){uint32_t pid;if(!parse_pid(cmd+4,&pid)){aurora_puts("usage: kill <pid>\n");return;}if(aurora_kill(pid)<0)aurora_puts("kill: unavailable or not your child\n");else aurora_puts("process terminated\n");return;}
  if(same(cmd,"jobs")){child_jobs(0);return;}
  if(same(cmd,"mouse")){mouse_monitor();return;}
