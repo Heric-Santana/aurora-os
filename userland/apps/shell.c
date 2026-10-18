@@ -143,7 +143,12 @@ static void desktop(void){
   if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){desktop_inspect(root_view,file_row);file_row=0;desktop_panel(DESKTOP_FILES,root_view,file_row);}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
-    int clicked=desktop_click(buttons,event.buttons,column,row);buttons=event.buttons;if(clicked)action=clicked;
+    int clicked=desktop_click(buttons,event.buttons,column,row);
+    if(selected==DESKTOP_FILES&&!(buttons&1u)&&(event.buttons&1u)&&column>=23u&&row>=6u&&row<23u){
+     int candidate=(int)(row-6u);
+     if(candidate<desktop_file_rows()){file_row=candidate;action=DESKTOP_FILES;}
+    }
+    buttons=event.buttons;if(clicked)action=clicked;
     aurora_console_pointer(column,row,1);
    }
   }
