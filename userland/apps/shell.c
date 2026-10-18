@@ -88,6 +88,13 @@ static void desktop_panel(int selected,int root_view,int file_row){
   aurora_console_draw(23,10,7,"This workspace uses the current text display.");
  }
 }
+static int desktop_file_rows(void){
+ char listing[512];int n=aurora_readdir(desktop_path,listing,sizeof(listing)-1u);
+ if(n<=0)return 0;
+ int count=0;for(int i=0;i<n;i++)if(listing[i]=='\n')count++;
+ if(listing[n-1]!='\n')count++;
+ return count>17?17:count;
+}
 static void desktop_inspect(int root_view,int file_row){
  char listing[512];const char*dir=desktop_path;
  int n=aurora_readdir(dir,listing,sizeof(listing)-1u);
@@ -131,7 +138,7 @@ static void desktop(void){
    if(n>1u){while(n>1u&&desktop_path[n-1u]!='/')n--;desktop_path[n>1u?n-1u:1u]=0;}
    file_row=0;action=DESKTOP_FILES;
   }
-  if(input>0&&ch=='j'&&selected==DESKTOP_FILES&&file_row<16){file_row++;action=DESKTOP_FILES;}
+  if(input>0&&ch=='j'&&selected==DESKTOP_FILES&&file_row+1<desktop_file_rows()){file_row++;action=DESKTOP_FILES;}
   if(input>0&&ch=='k'&&selected==DESKTOP_FILES&&file_row>0){file_row--;action=DESKTOP_FILES;}
   if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){desktop_inspect(root_view,file_row);file_row=0;desktop_panel(DESKTOP_FILES,root_view,file_row);}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
