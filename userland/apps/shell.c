@@ -123,7 +123,7 @@ static void desktop_inspect(int root_view,int file_row){
  aurora_file_info_t info;
  aurora_console_draw(23,22,15,"Selected item:");
  aurora_console_draw(38,22,15,name);
- if(aurora_stat(path,&info)==0){aurora_console_draw(23,23,7,info.type==2?"Directory":"File");if(info.type!=2)desktop_number(21,"Size (bytes): ",info.size);if(info.type==2){uint32_t j=0;while(path[j]&&j<sizeof(desktop_path)-1u){desktop_path[j]=path[j];j++;}desktop_path[j]=0;}}
+ if(aurora_stat(path,&info)==0){aurora_console_draw(23,23,7,info.type==2?"Directory":"File");if(info.type!=2){desktop_number(21,"Size (bytes): ",info.size);int fd=aurora_open(path);if(fd>=0){char preview[49];int bytes=aurora_read(fd,preview,48);aurora_close(fd);if(bytes>0){for(int k=0;k<bytes;k++)if(preview[k]<32||preview[k]>126)preview[k]=' ';preview[bytes]=0;aurora_console_draw(23,20,7,preview);}}}if(info.type==2){uint32_t j=0;while(path[j]&&j<sizeof(desktop_path)-1u){desktop_path[j]=path[j];j++;}desktop_path[j]=0;}}
 }
 static void desktop(void){
  int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0,file_row=0;
