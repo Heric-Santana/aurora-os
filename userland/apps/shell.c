@@ -117,7 +117,8 @@ static void desktop_inspect(int root_view,int file_row){
  if(!used)return;
  char path[96];uint32_t i=0;
  {const char*prefix=desktop_path;while(*prefix&&i<sizeof(path)-2u)path[i++]=*prefix++;if(i>1u)path[i++]='/';}
- for(uint32_t j=0;j<used&&i<sizeof(path)-1u;j++)path[i++]=name[j];
+ if(i+used>=sizeof(path)){aurora_console_draw(23,23,12,"Path too long");return;}
+ for(uint32_t j=0;j<used;j++)path[i++]=name[j];
  path[i]=0;
  aurora_file_info_t info;
  aurora_console_draw(23,22,15,"Selected item:");
