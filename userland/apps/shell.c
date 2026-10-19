@@ -98,6 +98,8 @@ static int desktop_file_rows(void){
  return count;
 }
 static void desktop_text_view(const char*path){
+ aurora_file_info_t file_info;
+ int truncated=aurora_stat(path,&file_info)==0&&file_info.size>512u;
  int fd=aurora_open(path);
  if(fd<0)return;
  char data[512];int n=aurora_read(fd,data,sizeof(data));aurora_close(fd);
@@ -111,7 +113,7 @@ static void desktop_text_view(const char*path){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text viewer (read only)");
-  aurora_console_draw(2,24,0x2F,"j/k scroll  g/G ends  q/Enter back  max 512 bytes");
+  aurora_console_draw(2,24,0x2F,truncated?"j/k scroll  g/G ends  q/Enter back  TRUNCATED at 512 bytes":"j/k scroll  g/G ends  q/Enter back  complete");
   int pos=0,line=0;
   while(pos<n&&line<offset+21){
    char text[77];int used=0;
