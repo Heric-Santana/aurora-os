@@ -113,7 +113,7 @@ static void desktop_text_view(const char*path){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text viewer (read only)");
-  aurora_console_draw(2,24,0x2F,truncated?"j/k scroll  g/G ends  q/Enter back  TRUNCATED at 512 bytes":"j/k scroll  g/G ends  q/Enter back  complete");
+  aurora_console_draw(2,24,0x2F,truncated?"j/k line J/K page g/G ends q back  TRUNCATED at 512 bytes":"j/k scroll  g/G ends  q/Enter back  complete");
   int pos=0,line=0;
   while(pos<n&&line<offset+21){
    char text[77];int used=0;
@@ -131,6 +131,8 @@ static void desktop_text_view(const char*path){
   if(input>0){
    if(key=='q'||key=='\n'||key=='\r'||key==AURORA_CTRL_C)return;
    if(key=='j'&&offset<max_offset)offset++;
+   if(key=='J')offset=offset+10<max_offset?offset+10:max_offset;
+   if(key=='K')offset=offset>10?offset-10:0;
    if(key=='g')offset=0;
    if(key=='G')offset=max_offset;
    if(key=='k'&&offset>0)offset--;
