@@ -103,12 +103,15 @@ static void desktop_text_view(const char*path){
  char data[512];int n=aurora_read(fd,data,sizeof(data));aurora_close(fd);
  if(n<=0)return;
  for(int i=0;i<n;i++){unsigned char ch=(unsigned char)data[i];if(ch==0||(ch<32&&ch!='\n'&&ch!='\r'&&ch!='\t'))return;}
- int offset=0;
+ int offset=0,total_lines=0;
+ for(int i=0;i<n;i++)if(data[i]=='\n')total_lines++;
+ if(n>0&&data[n-1]!='\n')total_lines++;
+ int max_offset=total_lines>21?total_lines-21:0;
  for(;;){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text viewer (read only)");
-  aurora_console_draw(2,24,0x2F,"j/k scroll   q or Enter return   first 512 bytes");
+  aurora_console_draw(2,24,0x2F,"j/k scroll  g/G ends  q/Enter back  max 512 bytes");
   int pos=0,line=0;
   while(pos<n&&line<offset+21){
    char text[77];int used=0;
@@ -125,7 +128,9 @@ static void desktop_text_view(const char*path){
   if(input<0)return;
   if(input>0){
    if(key=='q'||key=='\n'||key=='\r'||key==AURORA_CTRL_C)return;
-   if(key=='j'&&pos<n)offset++;
+   if(key=='j'&&offset<max_offset)offset++;
+   if(key=='g')offset=0;
+   if(key=='G')offset=max_offset;
    if(key=='k'&&offset>0)offset--;
   }
   if(aurora_yield()<0)return;
