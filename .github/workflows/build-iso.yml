@@ -25,6 +25,8 @@ jobs:
   build:
     needs: cleanup
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout source
@@ -1080,6 +1082,14 @@ jobs:
         run: |
           test -s build/AuroraOS-0.6-dev-i386.iso
           sha256sum build/AuroraOS-0.6-dev-i386.iso
+
+      - name: Publish test ISO to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="aurora-os-0.6-dev-latest"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "Aurora OS 0.6-dev (test ISO)" --notes "Development build for testing; boot verified in QEMU." --prerelease
+          gh release upload "$tag" build/AuroraOS-0.6-dev-i386.iso --clobber
 
       # Artifact storage is quota-limited. A full quota must not mark a verified
       # kernel build and QEMU test run as failed. Set the repository variable
