@@ -113,7 +113,7 @@ static void desktop_text_view(const char*path){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text viewer (read only)");
-  aurora_console_draw(2,24,0x2F,truncated?"j/k line J/K page g/G ends q back  TRUNCATED at 512 bytes":"j/k scroll  g/G ends  q/Enter back  complete");
+  aurora_console_draw(2,24,0x2F,truncated?"j/k line J/K page g/G ends q back  TRUNCATED at 512 bytes":"j/k line J/K page g/G ends q back  complete");
   int pos=0,line=0;
   while(pos<n&&line<offset+21){
    char text[77];int used=0;
@@ -193,7 +193,7 @@ static void desktop(void){
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
     int clicked=desktop_click(buttons,event.buttons,column,row);
-    if(selected==DESKTOP_FILES&&!(buttons&1u)&&(event.buttons&1u)&&column>=23u&&row>=6u&&row<23u){
+    if(selected==DESKTOP_FILES&&!(buttons&1u)&&(event.buttons&1u)&&column>=23u&&column<79u&&row>=6u&&row<17u){
      int candidate=(int)(row-6u);
      if(candidate+desktop_scroll<desktop_file_rows()){file_row=candidate;action=DESKTOP_FILES;}
     }
