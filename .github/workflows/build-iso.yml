@@ -1085,7 +1085,7 @@ jobs:
       # kernel build and QEMU test run as failed. Set the repository variable
       # AURORA_UPLOAD_ARTIFACTS=true to opt in when storage is available.
       - name: Upload Aurora OS ISO and boot log
-        if: ${{ vars.AURORA_UPLOAD_ARTIFACTS == 'true' }}
+        if: ${{ success() }}
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
