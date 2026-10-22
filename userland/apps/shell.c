@@ -165,8 +165,9 @@ static void desktop_text_view(const char*path){
  aurora_close(fd);
 }
 static int desktop_inspect(int root_view,int file_row){
- char listing[1024];const char*dir=desktop_path;
- int n=aurora_readdir(dir,listing,sizeof(listing)-1u);
+ (void)root_view;
+ char listing[1024];
+ int n=aurora_readdir(desktop_path,listing,sizeof(listing)-1u);
  if(n<=0)return 0;
  uint32_t pos=0;int row=0;
  while(pos<(uint32_t)n&&row<file_row+desktop_scroll){
@@ -180,18 +181,26 @@ static int desktop_inspect(int root_view,int file_row){
   if(used<sizeof(name)-1u)name[used++]=listing[pos];
   pos++;
  }
- name[used]=0;
- if(!used)return 0;
+ name[used]=0;if(!used)return 0;
  char path[96];uint32_t i=0;
- {const char*prefix=desktop_path;while(*prefix&&i<sizeof(path)-2u)path[i++]=*prefix++;if(i>1u)path[i++]='/';}
- if(i+used>=sizeof(path)){aurora_console_draw(23,23,12,"Path too long");return 0;}
+ const char*prefix=desktop_path;
+ while(*prefix&&i<sizeof(path)-2u)path[i++]=*prefix++;
+ if(i>1u)path[i++]='/';
+ if(i+used>=sizeof(path)){
+  aurora_console_draw(23,23,12,"Path too long");return 0;
+ }
  for(uint32_t j=0;j<used;j++)path[i++]=name[j];
  path[i]=0;
  aurora_file_info_t info;
- aurora_console_draw(23,22,15,"Selected item:");
- aurora_console_draw(38,22,15,name);
- if(aurora_stat(path,&info)==0){aurora_console_draw(23,23,7,info.type==2?"Directory":"File");if(info.type!=2){desktop_text_view(path);return 2;desktop_number(21,"Size (bytes): ",info.size);int fd=aurora_open(path);if(fd>=0){char preview[49];int bytes=aurora_read(fd,preview,48);aurora_close(fd);if(bytes>0){int binary=0;for(int k=0;k<bytes;k++){unsigned char ch=(unsigned char)preview[k];if(ch==0||(ch<32&&ch!='\n'&&ch!='\r'&&ch!='\t'))binary=1;}if(binary)aurora_console_draw(23,20,12,"Binary file (no text preview)");else{for(int k=0;k<bytes;k++)if(preview[k]<32||preview[k]>126)preview[k]=' ';preview[bytes]=0;for(int row=0;row<3;row++){char line[17];int used=0;for(int k=row*16;k<bytes&&k<(row+1)*16;k++)line[used++]=preview[k];line[used]=0;if(used)aurora_console_draw(23,18u+(uint32_t)row,7,line);}}}}}if(info.type==2){uint32_t j=0;while(path[j]&&j<sizeof(desktop_path)-1u){desktop_path[j]=path[j];j++;}desktop_path[j]=0;return 1;}}
- return 0;
+ if(aurora_stat(path,&info)<0)return 0;
+ if(info.type==2){
+  uint32_t j=0;
+  while(path[j]&&j<sizeof(desktop_path)-1u){desktop_path[j]=path[j];j++;}
+  desktop_path[j]=0;
+  return 1;
+ }
+ desktop_text_view(path);
+ return 2;
 }
 static void desktop(void){
  int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0,file_row=0;
@@ -202,8 +211,8 @@ static void desktop(void){
   if(input<0||(input>0&&ch==AURORA_CTRL_C))break;
   if(input>0&&ch>='1'&&ch<='3')action=ch-'0';
   if(input>0&&ch=='4'&&selected==DESKTOP_FILES){root_view=!root_view;{const char*p=root_view?"/":"/docs";uint32_t i=0;while(p[i]){desktop_path[i]=p[i];i++;}desktop_path[i]=0;}file_row=0;desktop_scroll=0;action=DESKTOP_FILES;}
-  if(input>0&&ch=='0'&&selected==DESKTOP_FILES){root_view=1;desktop_path[0]='/';desktop_path[1]=0;file_row=0;action=DESKTOP_FILES;}
-  if(input>0&&ch=='9'&&selected==DESKTOP_FILES){root_view=0;{const char*p="/docs";uint32_t i=0;while(p[i]){desktop_path[i]=p[i];i++;}desktop_path[i]=0;}file_row=0;action=DESKTOP_FILES;}
+  if(input>0&&ch=='0'&&selected==DESKTOP_FILES){root_view=1;desktop_path[0]='/';desktop_path[1]=0;file_row=0;desktop_scroll=0;action=DESKTOP_FILES;}
+  if(input>0&&ch=='9'&&selected==DESKTOP_FILES){root_view=0;{const char*p="/docs";uint32_t i=0;while(p[i]){desktop_path[i]=p[i];i++;}desktop_path[i]=0;}file_row=0;desktop_scroll=0;action=DESKTOP_FILES;}
   if(input>0&&ch=='b'&&selected==DESKTOP_FILES){
    uint32_t n=0;while(desktop_path[n])n++;
    if(n>1u){while(n>1u&&desktop_path[n-1u]!='/')n--;desktop_path[n>1u?n-1u:1u]=0;}
