@@ -128,6 +128,12 @@ static void desktop_text_view(const char*path){
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / File information");
   aurora_console_draw(2,4,15,path);
+  char size_text[32],size_digits[11];uint32_t size_value=info.size,size_n=0,size_i=0;
+  const char*size_label="Size: ";while(*size_label)size_text[size_i++]=*size_label++;
+  do{size_digits[size_n++]=(char)('0'+size_value%10u);size_value/=10u;}while(size_value&&size_n<sizeof(size_digits));
+  while(size_n)size_text[size_i++]=size_digits[--size_n];
+  size_label=" bytes";while(*size_label&&size_i<sizeof(size_text)-1u)size_text[size_i++]=*size_label++;
+  size_text[size_i]=0;aurora_console_draw(2,6,7,size_text);
   if(binary)aurora_console_draw(2,8,12,"Binary file detected; text preview unavailable.");
   else if(info.size==0)aurora_console_draw(2,8,7,"Empty file (0 bytes).");
   else aurora_console_draw(2,8,12,"Could not read file data.");
