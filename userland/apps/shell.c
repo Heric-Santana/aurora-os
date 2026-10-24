@@ -245,6 +245,22 @@ static int desktop_inspect(int root_view,int file_row){
  desktop_text_view(path);
  return 2;
 }
+static int desktop_valid_fat83(const char*name){
+ uint32_t base=0,ext=0;int dotted=0;
+ if(!name||!*name)return 0;
+ for(uint32_t i=0;name[i];i++){
+  char ch=name[i];
+  if(ch=='.'){
+   if(dotted||!base)return 0;
+   dotted=1;continue;
+  }
+  int valid=(ch>='A'&&ch<='Z')||(ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-';
+  if(!valid)return 0;
+  if(dotted){if(++ext>3u)return 0;}
+  else if(++base>8u)return 0;
+ }
+ return base>0u&&(!dotted||ext>0u);
+}
 static int desktop_rename_selected(int file_row){
  char listing[1024];int n=aurora_readdir(desktop_path,listing,sizeof(listing)-1u);
  if(n<=0)return -1;
@@ -311,6 +327,7 @@ static int desktop_create_directory(void){
   if(aurora_yield()<0)return -1;
  }
  if(!len)return 0;
+ if(!desktop_valid_fat83(name))return -1;
  char destination[96];uint32_t i=0;
  while(desktop_path[i]&&i<sizeof(destination)-2u){destination[i]=desktop_path[i];i++;}
  if(i>1u)destination[i++]='/';
