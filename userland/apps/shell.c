@@ -69,7 +69,7 @@ static void desktop_panel(int selected,int root_view,int file_row){
  aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
  aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
  if(selected==DESKTOP_FILES){
-  const char*path=desktop_path;aurora_console_draw(23,3,10,"Files");aurora_console_draw(30,3,10,path);aurora_console_draw(23,4,7,"4 Toggle  0 Root  9 Docs  j/k Select  g/G Ends  b Back");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
+  const char*path=desktop_path;aurora_console_draw(23,3,10,"Files");aurora_console_draw(30,3,10,path);aurora_console_draw(23,4,7,"0 Root  4 Toggle  9 Docs  b Back  r Rename");aurora_console_draw(23,5,7,"j/k Select  g/G Ends  Enter Open");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
   if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
   listing[n]=0;uint32_t row=6,pos=0;int skipped=0;
   while(pos<(uint32_t)n&&skipped<desktop_scroll){while(pos<(uint32_t)n&&listing[pos]!='\n')pos++;if(pos<(uint32_t)n)pos++;skipped++;}
