@@ -120,7 +120,22 @@ static void desktop_text_view(const char*path){
   done+=(uint32_t)got;
  }
  if(!last_newline&&done)lines++;
- if(binary||!done){aurora_close(fd);return;}
+ if(binary||!done){
+  aurora_close(fd);
+  char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
+  for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
+  aurora_console_draw(2,0,0x2F,"AURORA OS / File information");
+  aurora_console_draw(2,4,15,path);
+  if(binary)aurora_console_draw(2,8,12,"Binary file detected; text preview unavailable.");
+  else aurora_console_draw(2,8,7,"Empty file (0 bytes).");
+  aurora_console_draw(2,24,0x2F,"Press q or Enter to return");
+  for(;;){
+   char key;int input=aurora_console_read(&key);
+   if(input<0||(input>0&&(key=='q'||key=='\\n'||key=='\\r'||key==AURORA_CTRL_C)))break;
+   if(aurora_yield()<0)break;
+  }
+  return;
+ }
  int offset=0,max_offset=lines>21u?(int)(lines-21u):0;
  for(;;){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
