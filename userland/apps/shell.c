@@ -15,6 +15,7 @@
 #include <desktop.h>
 static aurora_editor_t editor;
 static int running=1;
+static int desktop_file_status;
 static uint32_t background_pid;
 static aurora_history_t history;
 static int starts(const char*a,const char*b){while(*b&&*a==*b){a++;b++;}return *b==0;}
@@ -78,6 +79,8 @@ static void desktop_panel(int selected,int root_view,int file_row){
    if(pos<(uint32_t)n)pos++;
    line[used]=0;aurora_console_draw(23,row,(row==6u+(uint32_t)file_row)?0x2F:15,line);row++;
   }
+  if(desktop_file_status==1)aurora_console_draw(23,20,10,"Operation completed successfully.");
+  else if(desktop_file_status==-1)aurora_console_draw(23,20,12,"Operation failed. Check name and path.");
  }else if(selected==DESKTOP_SYSTEM){
   aurora_console_draw(23,3,10,"System");aurora_memory_info_t memory;aurora_clock_t clock;aurora_process_t processes[8];
   if(aurora_memory_info(&memory)==0){desktop_number(6,"Managed memory (KiB): ",memory.managed_kib);desktop_number(8,"Free memory (KiB): ",memory.free_kib);}
@@ -335,8 +338,8 @@ static void desktop(void){
   if(input>0&&ch=='k'&&selected==DESKTOP_FILES){if(file_row>0)file_row--;else if(desktop_scroll>0)desktop_scroll--;action=DESKTOP_FILES;}
   if(input>0&&ch=='g'&&selected==DESKTOP_FILES){file_row=0;desktop_scroll=0;action=DESKTOP_FILES;}
   if(input>0&&ch=='G'&&selected==DESKTOP_FILES){int rows=desktop_file_rows();desktop_scroll=rows>11?rows-11:0;file_row=rows>0?(rows>11?10:rows-1):0;action=DESKTOP_FILES;}
-  if(input>0&&ch=='r'&&selected==DESKTOP_FILES){int result=desktop_rename_selected(file_row);if(result<0)aurora_console_draw(2,22,12,"Rename failed (FAT 8.3 files only)");else if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
-  if(input>0&&ch=='n'&&selected==DESKTOP_FILES){int result=desktop_create_directory();if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
+  if(input>0&&ch=='r'&&selected==DESKTOP_FILES){int result=desktop_rename_selected(file_row);desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
+  if(input>0&&ch=='n'&&selected==DESKTOP_FILES){int result=desktop_create_directory();desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
   if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){{int result=desktop_inspect(root_view,file_row);if(result){if(result==1){file_row=0;desktop_scroll=0;}desktop_panel(DESKTOP_FILES,root_view,file_row);}}}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
