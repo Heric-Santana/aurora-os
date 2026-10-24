@@ -139,7 +139,7 @@ static void desktop_text_view(const char*path){
   }
   return;
  }
- int offset=0,horizontal=0,max_offset=lines>21u?(int)(lines-21u):0;
+ int offset=0,horizontal=0,max_offset=lines>20u?(int)(lines-20u):0;
  int max_horizontal=max_columns>76u?(int)(max_columns-76u):0;
  for(;;){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
