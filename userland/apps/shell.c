@@ -145,7 +145,16 @@ static void desktop_text_view(const char*path){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text viewer (read only)");
-  aurora_console_draw(2,1,7,"h/l horizontal  j/k line  J/K page  g/G ends");
+  char meta[64],digits[11];uint32_t value=info.size,dn=0,mi=0;
+  const char*label="Size: ";while(*label)meta[mi++]=*label++;
+  do{digits[dn++]=(char)('0'+value%10u);value/=10u;}while(value&&dn<sizeof(digits));
+  while(dn)meta[mi++]=digits[--dn];
+  label=" bytes | Lines: ";while(*label&&mi<sizeof(meta)-1u)meta[mi++]=*label++;
+  value=lines;dn=0;
+  do{digits[dn++]=(char)('0'+value%10u);value/=10u;}while(value&&dn<sizeof(digits));
+  while(dn&&mi<sizeof(meta)-1u)meta[mi++]=digits[--dn];
+  meta[mi]=0;aurora_console_draw(2,1,7,meta);
+  aurora_console_draw(2,2,7,"h/l horizontal  H/L ends  j/k line  J/K page  g/G ends");
   aurora_console_draw(2,24,0x2F,info.size>done?"q back  PARTIAL (64 KiB)":"q back");
   if(aurora_seek(fd,0)<0)break;
   uint32_t pos=0,line=0;
