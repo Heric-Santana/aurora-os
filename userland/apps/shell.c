@@ -70,7 +70,7 @@ static void desktop_panel(int selected,int root_view,int file_row){
  aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
  aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
  if(selected==DESKTOP_FILES){
-  const char*path=desktop_path;aurora_console_draw(23,3,10,"Files");aurora_console_draw(30,3,10,path);aurora_console_draw(23,4,7,"0 Root 4 Toggle 9 Docs b Back");aurora_console_draw(23,5,7,"n New dir  r Rename  j/k Select  Enter Open");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
+  const char*path=desktop_path;aurora_console_draw(23,3,10,"Files");aurora_console_draw(30,3,10,path);aurora_console_draw(23,4,7,"0 Root 4 Toggle 9 Docs b Back");aurora_console_draw(23,5,7,"n New dir  f New file  r Rename  j/k Select");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
   if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
   listing[n]=0;uint32_t row=6,pos=0;int skipped=0;
   while(pos<(uint32_t)n&&skipped<desktop_scroll){while(pos<(uint32_t)n&&listing[pos]!='\n')pos++;if(pos<(uint32_t)n)pos++;skipped++;}
@@ -335,6 +335,36 @@ static int desktop_create_directory(void){
  for(uint32_t j=0;j<len;j++)destination[i++]=name[j];destination[i]=0;
  return aurora_mkdir(destination)<0?-1:1;
 }
+static int desktop_create_file(void){
+ char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
+ for(int r=0;r<25;r++)aurora_console_draw(0,r,r==0||r==24?0x2F:15,blank);
+ aurora_console_draw(2,0,0x2F,"AURORA OS / New file");
+ aurora_console_draw(2,4,15,"File name (FAT 8.3, max 12 chars):");
+ aurora_console_draw(2,24,0x2F,"Enter create  |  Esc cancel");
+ char name[13];uint32_t len=0;name[0]=0;
+ for(;;){
+  for(int j=0;j<12;j++)blank[j]=' ';blank[12]=0;
+  for(uint32_t j=0;j<len;j++)blank[j]=name[j];
+  aurora_console_draw(2,7,15,blank);
+  char key;int input=aurora_console_read(&key);
+  if(input<0)return -1;
+  if(input>0){
+   if(key==27||key==AURORA_CTRL_C)return 0;
+   if(key=='\\n'||key=='\\r')break;
+   if(key=='\\b'||key==127){if(len)name[--len]=0;continue;}
+   if(key>='!'&&key<='~'&&key!='/'&&key!='\\\\'&&len<12u){name[len++]=key;name[len]=0;}
+  }
+  if(aurora_yield()<0)return -1;
+ }
+ if(!len)return 0;
+ if(!desktop_valid_fat83(name))return -1;
+ char destination[96];uint32_t i=0;
+ while(desktop_path[i]&&i<sizeof(destination)-2u){destination[i]=desktop_path[i];i++;}
+ if(i>1u)destination[i++]='/';
+ if(i+len>=sizeof(destination))return -1;
+ for(uint32_t j=0;j<len;j++)destination[i++]=name[j];destination[i]=0;
+ return aurora_touch(destination)<0?-1:1;
+}
 static void desktop(void){
  int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0,file_row=0;
  aurora_console_clear();desktop_panel(0,root_view,file_row);aurora_console_move(1998);
@@ -357,6 +387,7 @@ static void desktop(void){
   if(input>0&&ch=='G'&&selected==DESKTOP_FILES){int rows=desktop_file_rows();desktop_scroll=rows>11?rows-11:0;file_row=rows>0?(rows>11?10:rows-1):0;action=DESKTOP_FILES;}
   if(input>0&&ch=='r'&&selected==DESKTOP_FILES){int result=desktop_rename_selected(file_row);desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
   if(input>0&&ch=='n'&&selected==DESKTOP_FILES){int result=desktop_create_directory();desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
+  if(input>0&&ch=='f'&&selected==DESKTOP_FILES){int result=desktop_create_file();desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
   if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){{int result=desktop_inspect(root_view,file_row);if(result){if(result==1){desktop_file_status=0;file_row=0;desktop_scroll=0;}desktop_panel(DESKTOP_FILES,root_view,file_row);}}}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
