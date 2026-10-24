@@ -105,7 +105,7 @@ static void desktop_text_view(const char*path){
  int fd=aurora_open(path);
  if(fd<0)return;
  char block[256];
- uint32_t done=0,lines=0;
+ uint32_t done=0,lines=0,max_columns=0,current_width=0;
  int binary=0,last_newline=1;
  while(done<limit){
   uint32_t want=limit-done;if(want>sizeof(block))want=sizeof(block);
@@ -114,11 +114,13 @@ static void desktop_text_view(const char*path){
   for(int i=0;i<got;i++){
    unsigned char ch=(unsigned char)block[i];
    if(ch==0||(ch<32&&ch!='\n'&&ch!='\r'&&ch!='\t'))binary=1;
-   if(ch=='\n')lines++;
+   if(ch=='\n'){lines++;if(current_width>max_columns)max_columns=current_width;current_width=0;}
+   else if(ch!='\r')current_width++;
    last_newline=(ch=='\n');
   }
   done+=(uint32_t)got;
  }
+ if(current_width>max_columns)max_columns=current_width;
  if(!last_newline&&done)lines++;
  if(binary||!done){
   aurora_close(fd);
@@ -127,7 +129,8 @@ static void desktop_text_view(const char*path){
   aurora_console_draw(2,0,0x2F,"AURORA OS / File information");
   aurora_console_draw(2,4,15,path);
   if(binary)aurora_console_draw(2,8,12,"Binary file detected; text preview unavailable.");
-  else aurora_console_draw(2,8,7,"Empty file (0 bytes).");
+  else if(info.size==0)aurora_console_draw(2,8,7,"Empty file (0 bytes).");
+  else aurora_console_draw(2,8,12,"Could not read file data.");
   aurora_console_draw(2,24,0x2F,"Press q or Enter to return");
   for(;;){
    char key;int input=aurora_console_read(&key);
@@ -136,17 +139,19 @@ static void desktop_text_view(const char*path){
   }
   return;
  }
- int offset=0,max_offset=lines>21u?(int)(lines-21u):0;
+ int offset=0,horizontal=0,max_offset=lines>21u?(int)(lines-21u):0;
+ int max_horizontal=max_columns>76u?(int)(max_columns-76u):0;
  for(;;){
   char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
   for(int row=0;row<25;row++)aurora_console_draw(0,row,row==0||row==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text viewer (read only)");
-  aurora_console_draw(2,24,0x2F,info.size>done?"j/k line J/K page g/G ends q back  PARTIAL (64 KiB)":"j/k line J/K page g/G ends q back");
+  aurora_console_draw(2,1,7,"h/l horizontal  j/k line  J/K page  g/G ends");
+  aurora_console_draw(2,24,0x2F,info.size>done?"q back  PARTIAL (64 KiB)":"q back");
   if(aurora_seek(fd,0)<0)break;
   uint32_t pos=0,line=0;
-  int col=0,readpos=0,readlen=0;
+  int col=0,line_col=0,readpos=0,readlen=0;
   char text[77];
-  while(pos<done&&line<(uint32_t)(offset+21)){
+  while(pos<done&&line<(uint32_t)(offset+20)){
    if(readpos>=readlen){
     uint32_t want=done-pos;if(want>sizeof(block))want=sizeof(block);
     readlen=aurora_read(fd,block,want);readpos=0;
@@ -155,14 +160,15 @@ static void desktop_text_view(const char*path){
    char ch=block[readpos++];pos++;
    if(ch=='\n'){
     text[col]=0;
-    if(line>=(uint32_t)offset)aurora_console_draw(2,line-(uint32_t)offset+2u,15,text);
-    col=0;line++;
+    if(line>=(uint32_t)offset)aurora_console_draw(2,line-(uint32_t)offset+3u,15,text);
+    col=0;line_col=0;line++;
    }else if(ch!='\r'){
-    if(col<76)text[col++]=ch=='\t'?' ':ch;
+    if(line_col>=horizontal&&line_col<horizontal+76&&col<76)text[col++]=ch=='\t'?' ':ch;
+    line_col++;
    }
   }
-  if(col&&line<(uint32_t)(offset+21)&&line>=(uint32_t)offset){
-   text[col]=0;aurora_console_draw(2,line-(uint32_t)offset+2u,15,text);
+  if(col&&line<(uint32_t)(offset+20)&&line>=(uint32_t)offset){
+   text[col]=0;aurora_console_draw(2,line-(uint32_t)offset+3u,15,text);
   }
   char key;int input=aurora_console_read(&key);
   if(input<0)break;
@@ -174,6 +180,10 @@ static void desktop_text_view(const char*path){
    if(key=='K')offset=offset>10?offset-10:0;
    if(key=='g')offset=0;
    if(key=='G')offset=max_offset;
+   if(key=='h'&&horizontal>0)horizontal--;
+   if(key=='l'&&horizontal<max_horizontal)horizontal++;
+   if(key=='H')horizontal=0;
+   if(key=='L')horizontal=max_horizontal;
   }
   if(aurora_yield()<0)break;
  }
