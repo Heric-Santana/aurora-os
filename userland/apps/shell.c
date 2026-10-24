@@ -242,6 +242,50 @@ static int desktop_inspect(int root_view,int file_row){
  desktop_text_view(path);
  return 2;
 }
+static int desktop_rename_selected(int file_row){
+ char listing[1024];int n=aurora_readdir(desktop_path,listing,sizeof(listing)-1u);
+ if(n<=0)return -1;
+ uint32_t pos=0;int row=0;
+ while(pos<(uint32_t)n&&row<file_row+desktop_scroll){while(pos<(uint32_t)n&&listing[pos]!='\n')pos++;if(pos<(uint32_t)n)pos++;row++;}
+ if(pos>=(uint32_t)n)return -1;
+ char name[64];uint32_t used=0;
+ while(pos<(uint32_t)n&&listing[pos]!='\n'){if(used<sizeof(name)-1u)name[used++]=listing[pos];pos++;}
+ name[used]=0;if(!used)return -1;
+ char source[96],destination[96];uint32_t i=0;
+ while(desktop_path[i]&&i<sizeof(source)-2u){source[i]=desktop_path[i];i++;}
+ if(i>1u)source[i++]='/';
+ if(i+used>=sizeof(source))return -1;
+ for(uint32_t j=0;j<used;j++)source[i++]=name[j];source[i]=0;
+ aurora_file_info_t info;if(aurora_stat(source,&info)<0||info.type==2)return -1;
+ char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
+ for(int r=0;r<25;r++)aurora_console_draw(0,r,r==0||r==24?0x2F:15,blank);
+ aurora_console_draw(2,0,0x2F,"AURORA OS / Rename file");
+ aurora_console_draw(2,4,15,"Current name:");aurora_console_draw(2,5,7,name);
+ aurora_console_draw(2,8,15,"New FAT 8.3 name (max 12 chars):");
+ aurora_console_draw(2,24,0x2F,"Enter rename  |  Esc cancel");
+ char next[13];uint32_t len=0;next[0]=0;
+ for(;;){
+  for(int j=0;j<12;j++)blank[j]=' ';blank[12]=0;
+  for(uint32_t j=0;j<len;j++)blank[j]=next[j];
+  aurora_console_draw(2,10,15,blank);
+  char key;int input=aurora_console_read(&key);
+  if(input<0)return -1;
+  if(input>0){
+   if(key==27)return 0;
+   if(key=='\n'||key=='\r')break;
+   if(key==AURORA_CTRL_C)return 0;
+   if(key=='\b'||key==127){if(len)next[--len]=0;continue;}
+   if(key>='!'&&key<='~'&&key!='/'&&key!='\\'&&len<12u){next[len++]=key;next[len]=0;}
+  }
+  if(aurora_yield()<0)return -1;
+ }
+ if(!len)return 0;
+ i=0;while(desktop_path[i]&&i<sizeof(destination)-2u){destination[i]=desktop_path[i];i++;}
+ if(i>1u)destination[i++]='/';
+ if(i+len>=sizeof(destination))return -1;
+ for(uint32_t j=0;j<len;j++)destination[i++]=next[j];destination[i]=0;
+ return aurora_rename(source,destination)<0?-1:1;
+}
 static void desktop(void){
  int mouse=aurora_mouse_available()==1;uint32_t buttons=0;aurora_pointer_t pointer={360,200};int selected=0,root_view=0,file_row=0;
  aurora_console_clear();desktop_panel(0,root_view,file_row);aurora_console_move(1998);
@@ -262,6 +306,7 @@ static void desktop(void){
   if(input>0&&ch=='k'&&selected==DESKTOP_FILES){if(file_row>0)file_row--;else if(desktop_scroll>0)desktop_scroll--;action=DESKTOP_FILES;}
   if(input>0&&ch=='g'&&selected==DESKTOP_FILES){file_row=0;desktop_scroll=0;action=DESKTOP_FILES;}
   if(input>0&&ch=='G'&&selected==DESKTOP_FILES){int rows=desktop_file_rows();desktop_scroll=rows>11?rows-11:0;file_row=rows>0?(rows>11?10:rows-1):0;action=DESKTOP_FILES;}
+  if(input>0&&ch=='r'&&selected==DESKTOP_FILES){int result=desktop_rename_selected(file_row);if(result<0)aurora_console_draw(2,22,12,"Rename failed (FAT 8.3 files only)");else if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
   if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){{int result=desktop_inspect(root_view,file_row);if(result){if(result==1){file_row=0;desktop_scroll=0;}desktop_panel(DESKTOP_FILES,root_view,file_row);}}}
   if(mouse){aurora_mouse_event_t event;int result=aurora_mouse_read(&event);if(result<0)break;
    if(result){pointer_move(&pointer,event.dx,event.dy);uint32_t column=(uint32_t)pointer.x/9u,row=(uint32_t)pointer.y/16u;
