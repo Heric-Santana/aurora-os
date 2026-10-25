@@ -351,7 +351,7 @@ static int desktop_edit_selected(int file_row){
  if(i+used>=sizeof(path))return -1;
  for(uint32_t j=0;j<used;j++)path[i++]=name[j];path[i]=0;
  aurora_file_info_t info;if(aurora_stat(path,&info)<0||info.type==2||info.size>512u)return -1;
- char content[513];uint32_t length=0;
+ char content[513];uint32_t length=0,cursor=0;
  if(info.size){
   int fd=aurora_open(path);if(fd<0)return -1;
   while(length<info.size){
@@ -368,7 +368,8 @@ static int desktop_edit_selected(int file_row){
   for(int r=0;r<25;r++)aurora_console_draw(0,r,r==0||r==24?0x2F:15,blank);
   aurora_console_draw(2,0,0x2F,"AURORA OS / Text editor (512-byte limit)");
   aurora_console_draw(2,2,7,path);
-  aurora_console_draw(2,3,7,"Type at end; Backspace deletes. Ctrl+S saves, Esc cancels.");
+  aurora_console_draw(2,3,7,"Arrows move; Home/End line; Del/Backspace edit.");
+  aurora_console_draw(2,4,7,"Ctrl+S saves, Esc cancels.");
   uint32_t at=0;int line=0;char display[77];uint32_t col=0;
   while(at<length&&line<18){
    unsigned char ch=(unsigned char)content[at++];
@@ -377,6 +378,12 @@ static int desktop_edit_selected(int file_row){
    else if(ch!='\r'&&col==76u){display[col]=0;aurora_console_draw(2,(uint32_t)(5+line),15,display);line++;col=0;display[col++]=(char)ch;}
   }
   if(line<18){display[col]=0;aurora_console_draw(2,(uint32_t)(5+line),15,display);}
+  uint32_t cursor_line=0,cursor_col=0;
+  for(uint32_t k=0;k<cursor;k++){
+   if(content[k]=='\n'){cursor_line++;cursor_col=0;}
+   else if(content[k]!='\r'){cursor_col++;if(cursor_col>=76u){cursor_line++;cursor_col=0;}}
+  }
+  if(cursor_line<18){char marker[2]={'_',0};aurora_console_draw(2+cursor_col,5+cursor_line,0x70,marker);}
   char meta[48];const char*label="Bytes: ";uint32_t m=0;while(*label)meta[m++]=*label++;
   uint32_t v=length;char digits[10];uint32_t dn=0;do{digits[dn++]=(char)('0'+v%10u);v/=10u;}while(v&&dn<sizeof(digits));
   while(dn)meta[m++]=digits[--dn];meta[m]=0;aurora_console_draw(2,23,7,meta);
@@ -385,11 +392,17 @@ static int desktop_edit_selected(int file_row){
   if(input>0){
    if(key==27||key==AURORA_CTRL_C)return 0;
    if(key==19){return aurora_write_file(path,content,length)<0?-1:1;}
-   if(key=='\b'||key==127){if(length){content[--length]=0;}continue;}
-   if(key=='\n'||key=='\r'){
-    if(length<512u&&line<17){content[length++]='\n';content[length]=0;}continue;
+   if(key==AURORA_KEY_LEFT){if(cursor)cursor--;continue;}
+   if(key==AURORA_KEY_RIGHT){if(cursor<length)cursor++;continue;}
+   if(key==AURORA_KEY_HOME){while(cursor&&content[cursor-1]!='\n')cursor--;continue;}
+   if(key==AURORA_KEY_END){while(cursor<length&&content[cursor]!='\n')cursor++;continue;}
+   if(key==AURORA_KEY_DELETE){if(cursor<length){for(uint32_t k=cursor;k<length;k++)content[k]=content[k+1];length--;}continue;}
+   if(key=='\b'||key==127){if(cursor){for(uint32_t k=cursor-1;k<length;k++)content[k]=content[k+1];cursor--;length--;}continue;}
+   if(key=='\n'||key=='\r')key='\n';
+   if((key=='\n'||(key>=32&&key<=126))&&length<512u){
+    for(uint32_t k=length+1u;k>cursor;k--)content[k]=content[k-1u];
+    content[cursor++]=key;length++;content[length]=0;
    }
-   if(key>=32&&key<=126&&length<512u){content[length++]=key;content[length]=0;}
   }
   if(aurora_yield()<0)return -1;
  }
