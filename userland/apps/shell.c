@@ -70,7 +70,7 @@ static void desktop_panel(int selected,int root_view,int file_row){
  aurora_console_draw(2,11,selected==DESKTOP_SYSTEM?0x2F:15,"   System       ");
  aurora_console_draw(2,24,0x2F,"1 Terminal   2 Files   3 System   |   Ctrl+C returns to shell");
  if(selected==DESKTOP_FILES){
-  const char*path=desktop_path;aurora_console_draw(23,3,10,"Files");aurora_console_draw(30,3,10,path);aurora_console_draw(23,4,7,"0 Root 4 Toggle 9 Docs b Back");aurora_console_draw(23,5,7,"n New dir  f New file  r Rename  j/k Select");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
+  const char*path=desktop_path;aurora_console_draw(23,3,10,"Files");aurora_console_draw(30,3,10,path);aurora_console_draw(23,4,7,"0 Root 4 Toggle 9 Docs b Back");aurora_console_draw(23,5,7,"n New dir  f New file  r Rename  e Edit  j/k Select");char listing[1024];int n=aurora_readdir(path,listing,sizeof(listing)-1u);
   if(n<0){aurora_console_draw(23,6,15,"Directory unavailable");return;}
   listing[n]=0;uint32_t row=6,pos=0;int skipped=0;
   while(pos<(uint32_t)n&&skipped<desktop_scroll){while(pos<(uint32_t)n&&listing[pos]!='\n')pos++;if(pos<(uint32_t)n)pos++;skipped++;}
@@ -335,6 +335,65 @@ static int desktop_create_directory(void){
  for(uint32_t j=0;j<len;j++)destination[i++]=name[j];destination[i]=0;
  return aurora_mkdir(destination)<0?-1:1;
 }
+/* Small bounded text editor: append/backspace, newlines, Ctrl+S saves. */
+static int desktop_edit_selected(int file_row){
+ char listing[1024];int n=aurora_readdir(desktop_path,listing,sizeof(listing)-1u);
+ if(n<=0)return -1;
+ uint32_t pos=0;int row=0;
+ while(pos<(uint32_t)n&&row<file_row+desktop_scroll){while(pos<(uint32_t)n&&listing[pos]!='\n')pos++;if(pos<(uint32_t)n)pos++;row++;}
+ if(pos>=(uint32_t)n)return -1;
+ char name[64];uint32_t used=0;
+ while(pos<(uint32_t)n&&listing[pos]!='\n'){if(used<sizeof(name)-1u)name[used++]=listing[pos];pos++;}
+ name[used]=0;if(!used)return -1;
+ char path[96];uint32_t i=0;
+ while(desktop_path[i]&&i<sizeof(path)-2u){path[i]=desktop_path[i];i++;}
+ if(i>1u)path[i++]='/';
+ if(i+used>=sizeof(path))return -1;
+ for(uint32_t j=0;j<used;j++)path[i++]=name[j];path[i]=0;
+ aurora_file_info_t info;if(aurora_stat(path,&info)<0||info.type==2||info.size>512u)return -1;
+ char content[513];uint32_t length=0;
+ if(info.size){
+  int fd=aurora_open(path);if(fd<0)return -1;
+  while(length<info.size){
+   int got=aurora_read(fd,content+length,info.size-length);
+   if(got<=0){aurora_close(fd);return -1;}
+   for(int j=0;j<got;j++){unsigned char ch=(unsigned char)content[length+(uint32_t)j];if(ch==0||(ch<32&&ch!='\n'&&ch!='\r'&&ch!='\t')){aurora_close(fd);return -1;}}
+   length+=(uint32_t)got;
+  }
+  if(aurora_close(fd)<0)return -1;
+ }
+ content[length]=0;
+ char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
+ for(;;){
+  for(int r=0;r<25;r++)aurora_console_draw(0,r,r==0||r==24?0x2F:15,blank);
+  aurora_console_draw(2,0,0x2F,"AURORA OS / Text editor (512-byte limit)");
+  aurora_console_draw(2,2,7,path);
+  aurora_console_draw(2,3,7,"Type at end; Backspace deletes. Ctrl+S saves, Esc cancels.");
+  uint32_t at=0;int line=0;char display[77];uint32_t col=0;
+  while(at<length&&line<18){
+   unsigned char ch=(unsigned char)content[at++];
+   if(ch=='\n'){display[col]=0;aurora_console_draw(2,(uint32_t)(5+line),15,display);line++;col=0;}
+   else if(ch!='\r'&&col<76u)display[col++]=(char)ch;
+   else if(ch!='\r'&&col==76u){display[col]=0;aurora_console_draw(2,(uint32_t)(5+line),15,display);line++;col=0;display[col++]=(char)ch;}
+  }
+  if(line<18){display[col]=0;aurora_console_draw(2,(uint32_t)(5+line),15,display);}
+  char meta[48];const char*label="Bytes: ";uint32_t m=0;while(*label)meta[m++]=*label++;
+  uint32_t v=length;char digits[10];uint32_t dn=0;do{digits[dn++]=(char)('0'+v%10u);v/=10u;}while(v&&dn<sizeof(digits));
+  while(dn)meta[m++]=digits[--dn];meta[m]=0;aurora_console_draw(2,23,7,meta);
+  char key;int input=aurora_console_read(&key);
+  if(input<0)return -1;
+  if(input>0){
+   if(key==27||key==AURORA_CTRL_C)return 0;
+   if(key==19){return aurora_write_file(path,content,length)<0?-1:1;}
+   if(key=='\b'||key==127){if(length){content[--length]=0;}continue;}
+   if(key=='\n'||key=='\r'){
+    if(length<512u&&line<17){content[length++]='\n';content[length]=0;}continue;
+   }
+   if(key>=32&&key<=126&&length<512u){content[length++]=key;content[length]=0;}
+  }
+  if(aurora_yield()<0)return -1;
+ }
+}
 static int desktop_create_file(void){
  char blank[81];for(int j=0;j<80;j++)blank[j]=' ';blank[80]=0;
  for(int r=0;r<25;r++)aurora_console_draw(0,r,r==0||r==24?0x2F:15,blank);
@@ -386,6 +445,7 @@ static void desktop(void){
   if(input>0&&ch=='g'&&selected==DESKTOP_FILES){file_row=0;desktop_scroll=0;action=DESKTOP_FILES;}
   if(input>0&&ch=='G'&&selected==DESKTOP_FILES){int rows=desktop_file_rows();desktop_scroll=rows>11?rows-11:0;file_row=rows>0?(rows>11?10:rows-1):0;action=DESKTOP_FILES;}
   if(input>0&&ch=='r'&&selected==DESKTOP_FILES){int result=desktop_rename_selected(file_row);desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
+  if(input>0&&ch=='e'&&selected==DESKTOP_FILES){int result=desktop_edit_selected(file_row);desktop_file_status=result<0?-1:result>0?1:0;action=DESKTOP_FILES;}
   if(input>0&&ch=='n'&&selected==DESKTOP_FILES){int result=desktop_create_directory();desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
   if(input>0&&ch=='f'&&selected==DESKTOP_FILES){int result=desktop_create_file();desktop_file_status=result<0?-1:result>0?1:0;if(result>0){file_row=0;desktop_scroll=0;}action=DESKTOP_FILES;}
   if(input>0&&(ch=='\n'||ch=='\r')&&selected==DESKTOP_FILES){{int result=desktop_inspect(root_view,file_row);if(result){if(result==1){desktop_file_status=0;file_row=0;desktop_scroll=0;}desktop_panel(DESKTOP_FILES,root_view,file_row);}}}
