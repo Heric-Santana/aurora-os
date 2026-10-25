@@ -335,6 +335,24 @@ static int desktop_create_directory(void){
  for(uint32_t j=0;j<len;j++)destination[i++]=name[j];destination[i]=0;
  return aurora_mkdir(destination)<0?-1:1;
 }
+static uint32_t desktop_editor_vertical(const char *text,uint32_t length,uint32_t cursor,int down){
+ uint32_t start=cursor;
+ while(start&&text[start-1u]!='\n')start--;
+ uint32_t column=cursor-start,end=start;
+ while(end<length&&text[end]!='\n')end++;
+ if(down){
+  if(end>=length)return cursor;
+  uint32_t next=end+1u,next_end=next;
+  while(next_end<length&&text[next_end]!='\n')next_end++;
+  uint32_t target=next+column;
+  return target>next_end?next_end:target;
+ }
+ if(!start)return cursor;
+ uint32_t previous_end=start-1u,previous_start=previous_end;
+ while(previous_start&&text[previous_start-1u]!='\n')previous_start--;
+ uint32_t target=previous_start+column;
+ return target>previous_end?previous_end:target;
+}
 /* Small bounded text editor: append/backspace, newlines, Ctrl+S saves. */
 static int desktop_edit_selected(int file_row){
  char listing[1024];int n=aurora_readdir(desktop_path,listing,sizeof(listing)-1u);
@@ -394,6 +412,8 @@ static int desktop_edit_selected(int file_row){
    if(key==19){return aurora_write_file(path,content,length)<0?-1:1;}
    if(key==AURORA_KEY_LEFT){if(cursor)cursor--;continue;}
    if(key==AURORA_KEY_RIGHT){if(cursor<length)cursor++;continue;}
+   if(key==AURORA_KEY_UP){cursor=desktop_editor_vertical(content,length,cursor,0);continue;}
+   if(key==AURORA_KEY_DOWN){cursor=desktop_editor_vertical(content,length,cursor,1);continue;}
    if(key==AURORA_KEY_HOME){while(cursor&&content[cursor-1]!='\n')cursor--;continue;}
    if(key==AURORA_KEY_END){while(cursor<length&&content[cursor]!='\n')cursor++;continue;}
    if(key==AURORA_KEY_DELETE){if(cursor<length){for(uint32_t k=cursor;k<length;k++)content[k]=content[k+1];length--;}continue;}
